@@ -2,6 +2,14 @@
 
 > lenluxue
 
+## [1.12.2-Stable-283] - 2026-12-05
+
+- 新增 banner.png。
+- 更新版本号至 1.12.2 / 283。
+- brightness.conf 精简为纯参数三行，去掉注释。
+- 二游排除名单新增 com.manjuu.promilia。
+- WebUI 图标更新。
+
 ## [1.12.2-Stable-282] - 2026-11-13
 
 - 更新至 Stable-282，新增应用刷新率 WebUI。
