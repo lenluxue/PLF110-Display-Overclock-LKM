@@ -6,7 +6,7 @@
   <meta name="theme-color" content="#eef3f6" media="(prefers-color-scheme: light)">
   <meta name="theme-color" content="#101923" media="(prefers-color-scheme: dark)">
   <title>PLF110 · 应用刷新率</title>
-  <link rel="stylesheet" href="./style.css?v=toast-glass-1">
+  <link rel="stylesheet" href="./style.css?v=repo-2">
 </head>
 <body>
   <div class="app-shell">
@@ -29,6 +29,7 @@
     </header>
 
     <main>
+      <div class="tab-pane active" id="pane-apps">
       <section class="status-strip" aria-label="配置状态">
         <span class="status-light" id="status-light"></span>
         <span id="connection-status">正在连接</span>
@@ -55,6 +56,98 @@
       <section class="app-list" id="app-list" aria-live="polite" aria-busy="true">
         <div class="list-placeholder"><span class="spinner"></span><span>正在读取应用</span></div>
       </section>
+      </div>
+
+      <div class="tab-pane" id="pane-status">
+        <div class="list-heading"><h2>运行状态</h2><p>内核与框架读数</p></div>
+        <section class="stat-card">
+          <div class="tele-grid">
+            <div class="tele-cell"><div class="tele-label">链路</div><div class="tele-val" id="tele-rate">--</div></div>
+            <div class="tele-cell"><div class="tele-label">模式</div><div class="tele-val" id="tele-modes">--</div></div>
+            <div class="tele-cell"><div class="tele-label">枚举钩子</div><div class="tele-val" id="tele-enum">--</div></div>
+            <div class="tele-cell"><div class="tele-label">修正次数</div><div class="tele-val" id="tele-fixes">--</div></div>
+            <div class="tele-cell"><div class="tele-label">亮度请求</div><div class="tele-val" id="tele-req">--</div></div>
+            <div class="tele-cell"><div class="tele-label">亮度目标</div><div class="tele-val" id="tele-tgt">--</div></div>
+          </div>
+          <p class="tele-note" id="status-note">正在读取内核状态</p>
+        </section>
+      </div>
+
+      <div class="tab-pane" id="pane-about">
+        <div class="list-heading"><h2>关于</h2></div>
+
+        <section class="stat-card">
+          <div class="about-head">
+            <img src="./brand-icon.jpg" alt="" class="about-icon">
+            <div class="about-title">
+              <strong>PLF110 Display Overclock</strong>
+              <span id="about-build"></span>
+            </div>
+          </div>
+          <div class="about-grid" style="margin-top:14px">
+            <div class="tele-cell about-wide"><div class="tele-label">模块 ID</div><div class="tele-val about-val" id="about-id"></div></div>
+            <div class="tele-cell"><div class="tele-label">作者</div><div class="tele-val about-val" id="about-author"></div></div>
+            <div class="tele-cell"><div class="tele-label">设备</div><div class="tele-val about-val" id="about-device"></div></div>
+          </div>
+        </section>
+
+        <section class="stat-card">
+          <div class="about-sec">功能</div>
+          <ul class="about-list">
+            <li>新增 144Hz 模式，沿用原厂时序与链路参数</li>
+            <li>ColorOS 原生接管刷新率调度，模块只补缺失档位</li>
+            <li>144Hz 下保留屏下指纹识别</li>
+            <li>支持 60 / 90 / 120 / 144 四档，按应用分配</li>
+            <li>开机守卫自动回滚，异常时退回原厂配置</li>
+          </ul>
+        </section>
+
+        <section class="stat-card">
+          <div class="about-sec">外观</div>
+          <div class="md-seg-switch theme-switch" id="theme-switch" role="radiogroup" aria-label="外观">
+            <button class="md-seg-opt active" type="button" data-theme-mode="auto" role="radio" aria-checked="true">跟随系统</button>
+            <button class="md-seg-opt" type="button" data-theme-mode="light" role="radio" aria-checked="false">浅色</button>
+            <button class="md-seg-opt" type="button" data-theme-mode="dark" role="radio" aria-checked="false">深色</button>
+          </div>
+        </section>
+
+        <section class="stat-card">
+          <div class="about-sec">本模块</div>
+          <div class="about-links">
+            <a href="https://github.com/lenluxue/PLF110-Display-Overclock-LKM" target="_blank" rel="noopener">GitHub</a>
+            <a href="https://gitee.com/lenluxue/PLF110-Display-Overclock-LKM" target="_blank" rel="noopener">Gitee</a>
+            <a href="https://gitlab.com/lenluxue/PLF110-Display-Overclock-LKM" target="_blank" rel="noopener">GitLab</a>
+          </div>
+          <p class="tele-note">更新日志见仓库 docs/changelog-history.md</p>
+        </section>
+
+        <section class="stat-card">
+          <div class="about-sec">其他模块</div>
+          <ul class="repo-list">
+            <li>
+              <div class="repo-copy">
+                <strong>CTN Patch</strong>
+                <span>补回游戏关键线程绑定，按云控配置自动选择</span>
+              </div>
+              <a class="repo-link" href="https://github.com/lenluxue/PLF110-CTN-Patch" target="_blank" rel="noopener">GitHub</a>
+            </li>
+            <li>
+              <div class="repo-copy">
+                <strong>Earpiece / Speaker Stereo</strong>
+                <span>听筒与扬声器形成共同发声</span>
+              </div>
+              <a class="repo-link" href="https://github.com/lenluxue/PLF110-Earpiece-Dual-Speaker" target="_blank" rel="noopener">GitHub</a>
+            </li>
+            <li>
+              <div class="repo-copy">
+                <strong>Touch Rate Sync</strong>
+                <span>触控采样率随刷新率变化</span>
+              </div>
+              <a class="repo-link" href="https://github.com/lenluxue/PLF110-Touch-Rate-Sync" target="_blank" rel="noopener">GitHub</a>
+            </li>
+          </ul>
+        </section>
+      </div>
     </main>
   </div>
 
@@ -92,9 +185,28 @@
   </dialog>
 
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+  <nav class="md-navbar" id="navbar" aria-label="页面切换">
+    <div class="md-nav-pill" id="nav-pill"></div>
+    <button class="md-nav-item active" type="button" data-pane="apps" aria-selected="true">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="7" height="7" rx="2"/><rect x="13" y="4" width="7" height="7" rx="2"/><rect x="4" y="13" width="7" height="7" rx="2"/><rect x="13" y="13" width="7" height="7" rx="2"/></svg>
+      <span>应用</span>
+    </button>
+    <button class="md-nav-item" type="button" data-pane="status" aria-selected="false">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 13h4l2.5-7 4 14L16 13h5v-2h-6.4l-1.4 4-4-14L6.6 11H3v2z"/></svg>
+      <span>状态</span>
+    </button>
+    <button class="md-nav-item" type="button" data-pane="about" aria-selected="false">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2a10 10 0 100 20 10 10 0 000-20zm1 15h-2v-6h2v6zm0-8h-2V7h2v2z"/></svg>
+      <span>关于</span>
+    </button>
+  </nav>
+
   <script src="./policy.js" defer></script>
   <script src="./filter-gesture.js?v=glass-fit-1" defer></script>
   <script src="./overlay-navigation.js?v=1" defer></script>
-  <script src="./app.js?v=rate-colors-1" defer></script>
+  <script src="./app.js?v=perf-1" defer></script>
+  <script src="./spotlight.js?v=2" defer></script>
+  <script src="./tabs.js?v=5" defer></script>
 </body>
 </html>

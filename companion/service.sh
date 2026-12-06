@@ -10,6 +10,7 @@ GUARD_LASTGOOD="$GUARD_DIR/refresh_rate_config.lastgood.xml"
 GUARD_EVENTS="$GUARD_DIR/events.log"
 SMART_CONFIG_TARGET=/data/system/refresh_rate_config.xml
 HWC_RELOAD_DISABLED="$STATE_DIR/hwc_reload.disabled"
+SETTINGS_STATE="$STATE_DIR/refresh_settings.original"
 CAPTURE_DIR=/data/local/tmp/plf110-capture
 CAPTURE_RETENTION_HOURS=24
 CAPTURE_CLEAN_INTERVAL=86400
@@ -22,15 +23,16 @@ rotate_log() {
     case "$log_size" in
         ''|*[!0-9]*) return 0 ;;
     esac
-    if [ "$log_size" -gt "$LOG_LIMIT_BYTES" ]; then
-        log_tmp="$LOG.trim.$$"
-        if tail -n 1000 "$LOG" > "$log_tmp" 2>/dev/null; then
-            chmod 0600 "$log_tmp" 2>/dev/null
-            mv -f "$log_tmp" "$LOG"
-        else
-            rm -f "$log_tmp"
-        fi
+    [ "$log_size" -gt "$LOG_LIMIT_BYTES" ] || return 0
+    log_tmp="$LOG.trim.$$"
+    if tail -n 1000 "$LOG" > "$log_tmp" 2>/dev/null; then
+        # Rewrite in place rather than mv: the descriptor held by exec >> still
+        # points at the same inode, so mv would keep later logs writing into the
+        # file that was already replaced.
+        cat "$log_tmp" > "$LOG"
     fi
+    rm -f "$log_tmp"
+    echo "[$(date '+%F %T')] log rotated from ${log_size} bytes"
 }
 
 mkdir -p /data/adb
@@ -102,11 +104,27 @@ wait_for_display_ready() {
 }
 
 raise_global_refresh_ceiling() {
+    backup_refresh_settings
     peak_rc=0
     user_rc=0
     settings put system peak_refresh_rate 144.0 >/dev/null 2>&1 || peak_rc=$?
     settings put secure user_refresh_rate 144 >/dev/null 2>&1 || user_rc=$?
     echo "[$(date '+%F %T')] global refresh ceiling peak_rc=$peak_rc user_rc=$user_rc peak=$(settings get system peak_refresh_rate 2>/dev/null) user=$(settings get secure user_refresh_rate 2>/dev/null)"
+}
+
+# Record the original values before writing, so uninstall can restore them;
+# without this record the only option left is deleting the keys.
+backup_refresh_settings() {
+    [ -f "$SETTINGS_STATE" ] && return 0
+    mkdir -p "$STATE_DIR" 2>/dev/null
+    chmod 0700 "$STATE_DIR" 2>/dev/null
+    saved_peak=$(settings get system peak_refresh_rate 2>/dev/null)
+    saved_user=$(settings get secure user_refresh_rate 2>/dev/null)
+    case "$saved_peak" in ''|null) saved_peak=- ;; esac
+    case "$saved_user" in ''|null) saved_user=- ;; esac
+    printf 'peak=%s\nuser=%s\n' "$saved_peak" "$saved_user" > "$SETTINGS_STATE" 2>/dev/null
+    chmod 0600 "$SETTINGS_STATE" 2>/dev/null
+    echo "[$(date '+%F %T')] refresh settings backed up peak=$saved_peak user=$saved_user"
 }
 
 maintain_global_refresh_ceiling() {
@@ -134,8 +152,18 @@ policy_144_packages() {
     sed -n 's/.*<item package="\([^"]*\)" rateId="4-.*/\1/p' "$SMART_CONFIG_TARGET" 2>/dev/null
 }
 
+# timeout is missing from some toybox builds; fall back to running directly
+# instead of letting the whole watchdog fail.
+if command -v timeout >/dev/null 2>&1; then
+    with_timeout() { timeout 5 "$@"; }
+else
+    with_timeout() { "$@"; }
+fi
+
 scan_screenmode_state() {
-    dumpsys oplusscreenmode 2>/dev/null | awk '
+    # A hung dumpsys must not stall the loop; the timeout lets it reach the
+    # consecutive-failure branch.
+    with_timeout dumpsys oplusscreenmode 2>/dev/null | awk '
         /^pickWin:/ {
             if (pick == "") {
                 pick = $0
@@ -191,6 +219,7 @@ maintain_app_request_respect() {
     echo "[$(date '+%F %T')] app request watchdog start xml_entries=$(printf '%s\n' "$game_list" | grep -c .) dynamic_user_144=enabled interval=${RATE_RESPECT_INTERVAL}s"
     active=0
     tick=0
+    fail_count=0
     while :; do
         if [ -e "$MODDIR/disable" ] || [ -e "$MODDIR/remove" ]; then
             if [ "$active" = 1 ]; then
@@ -200,7 +229,22 @@ maintain_app_request_respect() {
             sleep 30
             continue
         fi
+        # The long-running loop rotates its own log; rotating only at entry
+        # lets a single boot exceed the size limit.
+        rotate_log 2>/dev/null
         state=$(scan_screenmode_state)
+        if [ -z "$state" ]; then
+            fail_count=$((fail_count + 1))
+            if [ "$fail_count" -ge 5 ]; then
+                echo "[$(date '+%F %T')] app request watchdog: oplusscreenmode unresponsive x$fail_count, backing off"
+                sleep 30
+                fail_count=0
+            else
+                sleep "$RATE_RESPECT_INTERVAL"
+            fi
+            continue
+        fi
+        fail_count=0
         set -- $state
         pick_pkg=$1
         flag_state=$2

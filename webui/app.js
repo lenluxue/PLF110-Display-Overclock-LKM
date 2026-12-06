@@ -140,6 +140,24 @@
     return VALUE_TO_LABEL[rate] || '自动';
   }
 
+  // Every icon costs a cross-process decode through the KernelSU bridge. With
+  // hundreds of rows that dominates scrolling, so only fetch icons for rows
+  // that are actually near the viewport.
+  const iconObserver = typeof IntersectionObserver === 'function'
+    ? new IntersectionObserver((entries) => {
+        for (const entry of entries) {
+          if (!entry.isIntersecting) continue;
+          const img = entry.target;
+          iconObserver.unobserve(img);
+          const pending = img.dataset.iconSrc;
+          if (pending) {
+            delete img.dataset.iconSrc;
+            img.src = pending;
+          }
+        }
+      }, { rootMargin: '300px 0px' })
+    : null;
+
   function iconNode(packageName, className) {
     const wrapper = document.createElement('span');
     wrapper.className = className;
@@ -151,7 +169,13 @@
     image.addEventListener('load', () => { wrapper.classList.add('has-image'); }, { once: true });
     image.addEventListener('error', () => { image.remove(); }, { once: true });
     wrapper.append(image);
-    image.src = `ksu://icon/${encodeURIComponent(packageName)}`;
+    const src = `ksu://icon/${encodeURIComponent(packageName)}`;
+    if (iconObserver) {
+      image.dataset.iconSrc = src;
+      iconObserver.observe(image);
+    } else {
+      image.src = src;
+    }
     return wrapper;
   }
 
@@ -278,7 +302,7 @@
     for (const option of RATE_OPTIONS) {
       const button = document.createElement('button');
       button.type = 'button';
-      button.className = 'rate-option';
+      button.className = option.value === 'auto' ? 'rate-option' : `rate-option is-rate-${option.value}`;
       button.setAttribute('role', 'radio');
       button.setAttribute('aria-checked', state.selectedRate === option.value ? 'true' : 'false');
       const label = document.createElement('span');

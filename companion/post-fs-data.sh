@@ -25,10 +25,11 @@ rotate_log() {
         log_tmp="$LOG.trim.$$"
         if tail -n 1000 "$LOG" > "$log_tmp" 2>/dev/null; then
             chmod 0600 "$log_tmp" 2>/dev/null
-            mv -f "$log_tmp" "$LOG"
-        else
-            rm -f "$log_tmp"
+            # Rewrite in place: the descriptor held by exec >> still points at
+            # the same inode, so mv would leave later logs writing to an unlinked file.
+            cat "$log_tmp" > "$LOG"
         fi
+        rm -f "$log_tmp"
     fi
 }
 
@@ -131,6 +132,7 @@ com.tencent.mf.uamty
 com.proximabeta.mf.uamo
 "
 POLICY_ANIME_EXCLUDE_PACKAGES="
+com.manjuu.promilia
 com.miHoYo.Yuanshen
 com.miHoYo.GenshinImpact
 com.miHoYo.hkrpg
@@ -174,10 +176,17 @@ guard_note() {
 }
 
 start_boot_capture() {
+    # Capture content is full logcat and dmesg, including package names and
+    # notification text, so it stays off by default. Touch
+    # /data/adb/plf110_display_oc/debug-on and reboot to enable it.
+    [ -e "$STATE_DIR/debug-on" ] || return 0
+    command -v logcat >/dev/null 2>&1 || return 0
     mkdir -p "$CAPTURE_DIR" 2>/dev/null
-    chmod 0777 "$CAPTURE_DIR" 2>/dev/null
+    chmod 0700 "$CAPTURE_DIR" 2>/dev/null
     timeout 900 logcat -b all -f "$CAPTURE_DIR/logcat-$BOOT_ID.log" -r 2048 -n 4 &
-    timeout 900 dmesg -w > "$CAPTURE_DIR/dmesg-$BOOT_ID.log" 2>/dev/null &
+    command -v dmesg >/dev/null 2>&1 &&
+        timeout 900 dmesg -w > "$CAPTURE_DIR/dmesg-$BOOT_ID.log" 2>/dev/null &
+    echo "[$(date '+%F %T')] debug capture enabled dir=$CAPTURE_DIR"
 }
 
 install_config() {
@@ -190,16 +199,45 @@ install_config() {
 
 patch_ceiling() {
     patch_file=$1
-    if grep -q '<config [^>]*maxrefreshsettings=' "$patch_file"; then
-        sed -i 's/maxrefreshsettings="[0-9][0-9]*"/maxrefreshsettings="4"/' "$patch_file"
-    else
-        sed -i '/<config /s/<config /<config maxrefreshsettings="4" /' "$patch_file"
+    # The stock XML can hold several <config> nodes, one per display or use.
+    # Patch only the first and verify the node count is unchanged, so no other
+    # node's ceiling gets widened by accident.
+    config_count=$(grep -c '<config ' "$patch_file" 2>/dev/null)
+    case "$config_count" in
+        ''|0)
+            echo "[$(date '+%F %T')] ceiling patch failed: no <config> node"
+            return 1
+            ;;
+    esac
+    ceiling_tmp="$patch_file.ceiling.$$"
+    if ! awk '
+        BEGIN { patched = 0 }
+        {
+            if (!patched && $0 ~ /<config /) {
+                if ($0 ~ /maxrefreshsettings="/)
+                    sub(/maxrefreshsettings="[0-9][0-9]*"/, "maxrefreshsettings=\"4\"")
+                else
+                    sub(/<config /, "<config maxrefreshsettings=\"4\" ")
+                if ($0 ~ /defaultMaxRate="/)
+                    sub(/defaultMaxRate="[0-9][0-9.]*"/, "defaultMaxRate=\"144\"")
+                else
+                    sub(/<config /, "<config defaultMaxRate=\"144\" ")
+                patched = 1
+            }
+            print
+        }
+    ' "$patch_file" > "$ceiling_tmp"; then
+        rm -f "$ceiling_tmp"
+        echo "[$(date '+%F %T')] ceiling patch failed: awk error"
+        return 1
     fi
-    if grep -q '<config [^>]*defaultMaxRate=' "$patch_file"; then
-        sed -i 's/defaultMaxRate="[0-9][0-9.]*"/defaultMaxRate="144"/' "$patch_file"
-    else
-        sed -i '/<config /s/<config /<config defaultMaxRate="144" /' "$patch_file"
+    ceiling_count=$(grep -c '<config ' "$ceiling_tmp" 2>/dev/null)
+    if [ "$ceiling_count" != "$config_count" ]; then
+        rm -f "$ceiling_tmp"
+        echo "[$(date '+%F %T')] ceiling patch rejected: node count changed $config_count -> ${ceiling_count:-0}"
+        return 1
     fi
+    mv -f "$ceiling_tmp" "$patch_file"
     grep -q '<config [^>]*maxrefreshsettings="4"' "$patch_file" &&
         grep -q '<config [^>]*defaultMaxRate="144"' "$patch_file"
 }
@@ -274,7 +312,9 @@ apply_app_rate_policy() {
     [ "$(grep -c '<item package=' "$policy_file")" -ge "$policy_items_before" ] || return 1
     grep -q "defaultRateId=\"$POLICY_DEFAULT_RATE_ID\"" "$policy_file" || return 1
     grep -Fq "<item package=\"com.android.systemui\" rateId=\"$POLICY_SYSTEMUI_RATE_ID\"" "$policy_file" || return 1
-    grep -Eq 'rateId="[5-9]' "$policy_file" && return 1
+    # Rate ID ceiling is 4. Two-digit IDs (10 and up) must be rejected too;
+    # a single-char [5-9] match misses them.
+    grep -Eq 'rateId="([5-9]|[1-9][0-9]+)' "$policy_file" && return 1
     grep -Eq 'rateId="[0-9]-[0-9]-[0-9]-[0-9]"' "$policy_file" || return 1
     echo "[$(date '+%F %T')] policy applied default=$POLICY_DEFAULT_RATE_ID video_60=$video_count oem_game_144=$game_count extra_game_144=$game_extra anime_120=$anime_reset systemui_144=1"
     return 0
@@ -484,10 +524,19 @@ if [ -r "$OEM_CONFIG_SOURCE" ]; then
 
     if [ ! -f "$SMART_CONFIG_STATE" ]; then
         if [ -f "$SMART_CONFIG_TARGET" ]; then
-            cp -pf "$SMART_CONFIG_TARGET" "$SMART_CONFIG_BACKUP"
-            echo original=1 > "$SMART_CONFIG_STATE"
+            if cp -pf "$SMART_CONFIG_TARGET" "$SMART_CONFIG_BACKUP"; then
+                # The sha256 lets uninstall detect a truncated backup, and the
+                # recorded source hash keeps it from restoring a stale config
+                # after a ROM update replaced the stock file.
+                backup_hash=$(sha256sum "$SMART_CONFIG_BACKUP" 2>/dev/null | awk '{print $1}')
+                printf 'original=1\nbackup_sha256=%s\nsource_sha256=%s\n' \
+                    "${backup_hash:-unknown}" "${source_hash:-unknown}" > "$SMART_CONFIG_STATE"
+            else
+                echo "[$(date '+%F %T')] failed to back up $SMART_CONFIG_TARGET; keeping current config"
+                rm -f "$SMART_CONFIG_BACKUP"
+            fi
         else
-            echo original=0 > "$SMART_CONFIG_STATE"
+            printf 'original=0\nsource_sha256=%s\n' "${source_hash:-unknown}" > "$SMART_CONFIG_STATE"
         fi
         chmod 0600 "$SMART_CONFIG_STATE" "$SMART_CONFIG_BACKUP" 2>/dev/null
     fi
