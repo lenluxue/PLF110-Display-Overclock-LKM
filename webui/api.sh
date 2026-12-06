@@ -190,6 +190,19 @@ list_default_policy() {
     printf 'INFO\tpolicy_backend=file\n'
 }
 
+device_info() {
+    coloros=$(getprop ro.build.version.oplusrom 2>/dev/null)
+    [ -n "$coloros" ] || coloros=$(getprop ro.oplus.rom.version 2>/dev/null)
+    [ -n "$coloros" ] || coloros=unknown
+    major=$(printf '%s' "$coloros" | sed -n 's/^[Vv]*\([0-9][0-9]*\).*/\1/p')
+    [ -n "$major" ] || major=0
+    # ColorOS 17 reloads the user override list only at boot, so the WebUI is
+    # read-only there: showing a switch that silently does nothing is worse.
+    readonly=0
+    [ "$major" -ge 17 ] && readonly=1
+    printf 'coloros=%s\nmajor=%s\nreadonly=%s\n' "$coloros" "$major" "$readonly"
+}
+
 list_config() {
     for requested in "$@"; do valid_package "$requested" || fail "应用包名无效"; done
     if [ -f "$OVERRIDE_TARGET" ]; then
@@ -291,6 +304,7 @@ restore_config() {
 
 case "$1" in
     list) shift; list_config "$@" ;;
+    device) device_info ;;
     set) [ "$#" -eq 3 ] || fail "参数无效"; set_config "$2" "$3" ;;
     restore) restore_config ;;
     boot-apply) apply_managed_overrides || fail "开机重放 WebUI 策略失败" ;;

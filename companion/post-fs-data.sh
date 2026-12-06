@@ -166,6 +166,11 @@ GUARD_PENDING="$GUARD_DIR/policy.pending"
 GUARD_DISABLED="$STATE_DIR/policy.disabled"
 GUARD_EVENTS="$GUARD_DIR/events.log"
 CAPTURE_DIR=/data/local/tmp/plf110-capture
+# ColorOS 17 owns refresh rate scheduling itself; rewriting the config there is
+# what the WebUI read-only mode is mirroring here.
+COLOROS_RAW=$(getprop ro.build.version.oplusrom 2>/dev/null)
+COLOROS_MAJOR=$(printf '%s' "$COLOROS_RAW" | sed -n 's/^[Vv]*\([0-9][0-9]*\).*/\1/p')
+[ -n "$COLOROS_MAJOR" ] || COLOROS_MAJOR=0
 BOOT_ID=$(cat /proc/sys/kernel/random/boot_id 2>/dev/null | tr -cd '[:alnum:]-')
 [ -n "$BOOT_ID" ] || BOOT_ID=unknown
 
@@ -542,7 +547,12 @@ if [ -r "$OEM_CONFIG_SOURCE" ]; then
     fi
 
     policy_mode=apply
-    if [ -f "$GUARD_DISABLED" ]; then
+    if [ "$COLOROS_MAJOR" -ge 17 ]; then
+        # ColorOS 17 schedules refresh rates itself. Still inject the 144 mode so
+        # the panel keeps the entry, but do not push per-app policies into it.
+        policy_mode=disabled
+        echo "[$(date '+%F %T')] ColorOS $COLOROS_MAJOR ($COLOROS_RAW): keeping 144 mode, skipping app rate policy"
+    elif [ -f "$GUARD_DISABLED" ]; then
         policy_mode=disabled
         echo "[$(date '+%F %T')] app rate policy disabled by $GUARD_DISABLED; installing OEM baseline only"
     elif [ -f "$GUARD_PENDING" ]; then
@@ -602,9 +612,11 @@ if [ -r "$OEM_CONFIG_SOURCE" ]; then
         prepare_game_user_overrides "$SMART_CONFIG_TARGET"
     fi
 
-    if [ -r "$MODDIR/webroot/api.sh" ]; then
+    if [ "$policy_mode" = apply ] && [ -r "$MODDIR/webroot/api.sh" ]; then
         sh "$MODDIR/webroot/api.sh" boot-apply
         echo "[$(date '+%F %T')] WebUI app overrides reapply rc=$?"
+    elif [ "$policy_mode" != apply ]; then
+        echo "[$(date '+%F %T')] WebUI app overrides skipped policy_mode=$policy_mode"
     fi
 fi
 

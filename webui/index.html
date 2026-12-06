@@ -6,7 +6,7 @@
   <meta name="theme-color" content="#eef3f6" media="(prefers-color-scheme: light)">
   <meta name="theme-color" content="#101923" media="(prefers-color-scheme: dark)">
   <title>PLF110 · 应用刷新率</title>
-  <link rel="stylesheet" href="./style.css?v=repo-2">
+  <link rel="stylesheet" href="./style.css?v=ro-1">
 </head>
 <body>
   <div class="app-shell">
@@ -30,6 +30,15 @@
 
     <main>
       <div class="tab-pane active" id="pane-apps">
+      <div class="readonly-banner" id="readonly-banner" hidden>
+        ColorOS 17 下为只读模式，刷新率由系统接管，这里只显示当前配置
+      </div>
+
+      <div class="reload-hint" id="reload-hint" hidden>
+        <span>配置已写入文件，需要重启显示服务才会生效</span>
+        <button class="reload-button" id="reload-button" type="button">重启显示服务</button>
+      </div>
+
       <section class="status-strip" aria-label="配置状态">
         <span class="status-light" id="status-light"></span>
         <span id="connection-status">正在连接</span>
@@ -205,7 +214,7 @@
   <script src="./policy.js" defer></script>
   <script src="./filter-gesture.js?v=glass-fit-1" defer></script>
   <script src="./overlay-navigation.js?v=1" defer></script>
-  <script src="./app.js?v=perf-1" defer></script>
+  <script src="./app.js?v=ro-1" defer></script>
   <script src="./spotlight.js?v=2" defer></script>
   <script src="./tabs.js?v=5" defer></script>
 </body>

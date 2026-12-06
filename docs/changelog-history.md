@@ -9,6 +9,8 @@
 - WebUI 细节：筛选改 MD3 分段控件并压到一行；关于页补另外三个模块仓库；版本等字段改由 `action.sh --json` 读取。
 - WebUI 性能：列表容器与 sticky 条去掉 backdrop 模糊，图标改视口懒加载，切页不再阻塞在主线程。
 - 资源优化：banner 与图标转 WebP，整包 602 KB 降至 254 KB。KO 与 283 一致。
+- ColorOS 17 适配：WebUI 转为只读（`api.sh device` 探测版本），`post-fs-data.sh` 以 `policy_mode=disabled` 只注入 144 档位、不推送应用策略。
+- 修复刷新率面板的「取消 / 保存」被底部导航遮挡，保存后提示需重启显示服务且可一键执行。
 
 ## [1.12.2-Stable-283] - 2026-12-05
 

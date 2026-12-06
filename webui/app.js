@@ -28,6 +28,9 @@
     refreshSpinning: false,
     restoreCloseTimer: null,
     overlayNavigation: null,
+    readonly: false,
+    coloros: '',
+    pendingReload: false,
   };
 
   const elements = {
@@ -48,6 +51,9 @@
     sheetPolicyHint: document.getElementById('sheet-policy-hint'),
     rateOptions: document.getElementById('rate-options'),
     saveButton: document.getElementById('save-button'),
+    reloadHint: document.getElementById('reload-hint'),
+    reloadButton: document.getElementById('reload-button'),
+    readonlyBanner: document.getElementById('readonly-banner'),
     toast: document.getElementById('toast'),
     restoreDialog: document.getElementById('restore-dialog'),
   };
@@ -322,6 +328,12 @@
     }
   }
 
+  function applyReadonly() {
+    document.documentElement.dataset.readonly = state.readonly ? '1' : '0';
+    if (elements.readonlyBanner) elements.readonlyBanner.hidden = !state.readonly;
+    elements.appList.classList.toggle('is-readonly', state.readonly);
+  }
+
   function openSheet(app) {
     state.overlayNavigation?.cancelGesture();
     window.clearTimeout(state.sheetCloseTimer);
@@ -330,6 +342,15 @@
     state.activeApp = app;
     const policy = PlfPolicies.describe(state.policyData, app.packageName);
     state.selectedRate = policy.selection;
+    if (state.readonly) {
+      window.setTimeout(() => {
+        for (const option of document.querySelectorAll('.rate-option')) {
+          option.disabled = true;
+          option.setAttribute('aria-disabled', 'true');
+        }
+        elements.saveButton.hidden = true;
+      }, 0);
+    }
     elements.sheetIcon.replaceWith(iconNode(app.packageName, 'sheet-icon'));
     elements.sheetIcon = document.querySelector('.sheet-icon');
     elements.sheetTitle.textContent = app.label;
@@ -402,6 +423,9 @@
       await runApi('set', app.packageName, savedRate);
       closeSheet();
       await reload();
+      // ColorOS reads the override list at boot, so the file alone changes nothing.
+      state.pendingReload = true;
+      elements.reloadHint.hidden = false;
       showToastMessage(`${app.label} · ${rateLabel(savedRate)} 已保存`);
     } catch (error) {
       showToastMessage(error.message || '保存失败');
@@ -506,6 +530,42 @@
       onBack: key => { if (key === 'restore') closeRestoreDialog(); else if (key === 'sheet') closeSheet(); },
     });
   }
+  if (elements.reloadButton) {
+    elements.reloadButton.addEventListener('click', async () => {
+      elements.reloadButton.disabled = true;
+      elements.reloadButton.textContent = '重启中';
+      try {
+        await execRoot('setprop ctl.restart vendor.hwcomposer-3-2');
+        state.pendingReload = false;
+        elements.reloadHint.hidden = true;
+        showToastMessage('显示服务已重启，配置生效');
+      } catch (error) {
+        showToastMessage(error.message || '重启失败');
+      } finally {
+        elements.reloadButton.disabled = false;
+        elements.reloadButton.textContent = '重启显示服务';
+      }
+    });
+  }
+
   bindEvents();
-  reload();
+
+  // Probe the device first: ColorOS 17 is read-only, and the list must not offer
+  // a switch that silently does nothing.
+  (async () => {
+    try {
+      const info = await runApi('device');
+      const fields = {};
+      for (const line of String(info).split('\n')) {
+        const at = line.indexOf('=');
+        if (at > 0) fields[line.slice(0, at).trim()] = line.slice(at + 1).trim();
+      }
+      state.coloros = fields.coloros || '';
+      state.readonly = fields.readonly === '1';
+    } catch (error) {
+      state.readonly = false;
+    }
+    applyReadonly();
+    reload();
+  })();
 })();

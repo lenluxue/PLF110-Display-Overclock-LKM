@@ -388,7 +388,7 @@ main { padding-top: 12px; }
 .spinner { display: inline-block; width: 16px; height: 16px; flex: 0 0 16px; border: 2px solid var(--line); border-top-color: var(--accent); border-radius: 50%; animation: spin .8s linear infinite; }
 @keyframes spin { to { transform: rotate(360deg); } }
 
-.sheet-backdrop { position: fixed; z-index: 5; inset: 0; display: flex; align-items: flex-end; justify-content: center; padding: 16px 16px max(16px, env(safe-area-inset-bottom)); background: var(--scrim); backdrop-filter: blur(5px); -webkit-backdrop-filter: blur(5px); animation: fade-in .2s ease-out; }
+.sheet-backdrop { position: fixed; z-index: 100; inset: 0; display: flex; align-items: flex-end; justify-content: center; padding: 16px 16px max(16px, env(safe-area-inset-bottom)); background: var(--scrim); backdrop-filter: blur(5px); -webkit-backdrop-filter: blur(5px); animation: fade-in .2s ease-out; }
 .sheet-backdrop.is-closing { pointer-events: none; animation: fade-out .18s ease forwards; }
 .rate-sheet {
   width: min(100%, 460px);
@@ -905,3 +905,56 @@ html[data-theme="light"] { color-scheme: light; }
   transition: transform .18s var(--spring);
 }
 .repo-link:active { transform: scale(.95); }
+
+/* The bottom bar sits above page content, so it would show through the sheet.
+   Fade it out while a sheet is open. */
+.md-navbar { transition: opacity .2s ease, transform .25s var(--spring); }
+.sheet-backdrop:not([hidden]) ~ .md-navbar {
+  opacity: 0;
+  transform: translate(-50%, 12px);
+  pointer-events: none;
+}
+
+/* Read-only notice: ColorOS 17 reloads the override list only at boot. */
+.readonly-banner {
+  margin-top: 12px;
+  padding: 11px 14px;
+  color: var(--md-on-primary-container);
+  background: var(--md-primary-container);
+  border-radius: 14px;
+  font-size: 11.5px;
+  font-weight: 500;
+  line-height: 1.6;
+}
+.app-list.is-readonly .app-row { opacity: .58; }
+.app-list.is-readonly .rate-tag { filter: grayscale(.5); }
+.app-list.is-readonly .app-row:active { background: transparent; }
+
+/* Reload notice after a save */
+.reload-hint {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-top: 12px;
+  padding: 10px 12px;
+  color: var(--md-on-surface-variant);
+  background: var(--glass-bg-sub);
+  border: 1px solid var(--glass-border);
+  border-radius: 14px;
+  font-size: 11.5px;
+  line-height: 1.5;
+}
+.reload-hint span { flex: 1; min-width: 0; }
+.reload-button {
+  flex: 0 0 auto;
+  padding: 7px 13px;
+  color: var(--md-on-primary-container);
+  background: var(--md-primary-container);
+  border: 0;
+  border-radius: 10px;
+  font-size: 11.5px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: transform .18s var(--spring);
+}
+.reload-button:active { transform: scale(.95); }
