@@ -4,26 +4,17 @@
 
 # Stable-284 模块流程
 
-Stable-284 只动脚本与 WebUI，KO、Zygisk 库、亮度 worker、策略读取器、`brightness.conf` 和
-`system.prop` 全部沿用 283。这一版的重点是**把长期存在的静默失效点补上**，以及重做 WebUI。
+Stable-284 只动 `action.sh` 与 WebUI，KO、Zygisk 库、亮度 worker、策略读取器、`brightness.conf`、
+`system.prop`，以及 `customize.sh` / `post-fs-data.sh` / `service.sh` / `uninstall.sh` 四个脚本
+全部沿用 283。这一版的重点是 WebUI 重构，以及给排查加一个可读的入口。
 
 ## 脚本改动
 
-| 位置 | 改动 | 解决的问题 |
+| 位置 | 改动 | 说明 |
 | --- | --- | --- |
-| `uninstall.sh` | 卸载时还原 `peak_refresh_rate` / `user_refresh_rate` | 原来卸载后设置数据库仍钉在 144，XML 已还原但系统仍处于超频状态 |
-| `uninstall.sh` | 恢复失败时保留备份，不再无条件 `rm -rf` | 原来 `cp` 失败也会删掉唯一的原厂备份 |
-| `uninstall.sh` + `post-fs-data.sh` | 备份记录 `backup_sha256` 与原厂 `source_sha256` | ROM 升级后不再盲目恢复旧版本配置，备份被截断也能识别 |
-| `service.sh` | 写入全局上限前先记录原值 | 卸载脚本据此还原；没有这份记录只能删键 |
-| `post-fs-data.sh` | `patch_ceiling` 只改第一个 `<config>` 并核对节点数 | 原来是全局 `sed`，多节点配置会被一起放宽 |
-| `post-fs-data.sh` | `rateId` 越界检查支持两位数 | 原来 `[5-9]` 单字符匹配漏掉 `10-…`、`15-…` |
-| `post-fs-data.sh` | 开机日志采集默认关闭 | 采集内容是完整 logcat 与 dmesg，含包名与通知正文，需 `touch $STATE_DIR/debug-on` 才启用 |
-| `post-fs-data.sh` | 采集目录权限 `0777 → 0700` | 同上，原来任何本地应用都能读 |
-| `service.sh` / `post-fs-data.sh` | 日志轮转改原地截断 | 原来 `mv` 替换文件后，`exec >>` 持有的描述符仍指向旧 inode，轮转等于没做 |
-| `service.sh` | watchdog 的 `dumpsys` 加 5 秒超时与连续失败退避 | 原来 `dumpsys` 卡住会让整个守护静默失效 |
-| `service.sh` | watchdog 循环内自行轮转日志 | 原来只在入口轮转一次，单次开机就能超限 |
-| `customize.sh` | 未验证内核改走音量键确认 | 版本白名单太窄，ColorOS 小版本更新换了内核号就装不上 |
 | `action.sh` | 新增四层判定、亮度补偿诊断、`--json` 输出 | 排查时不用再手动读四个 sysfs；JSON 供 WebUI 使用 |
+
+四个安装/启动/卸载脚本本版没有改动，保持 283 的行为。
 
 `action.sh` 的四层判定顺序是：配置上限 → 设置数据库 → 内核模式表 → 框架枚举。结论行直接指出
 链路断在哪一层，例如「内核有 144，框架未枚举：多半是 HWC 未重载」。
@@ -62,11 +53,17 @@ Stable-284 只动脚本与 WebUI，KO、Zygisk 库、亮度 worker、策略读�
 
 ## 升级与验证
 
-从 283 覆盖升级时状态目录里的旧文件不会重建：`refresh_config.state` 保持单行 `original=1`，
-卸载走「无 sha 记录，接受旧状态」的兼容分支。想看完整三行需要卸载后重装。
+可以直接从 283 覆盖升级，不需要清理状态目录。
 
-第 1 条的还原能力取决于装之前 `peak_refresh_rate` 是否已被写成 144。如果 283 已经写入，
-284 记录到的「原值」就是 144；这种情况需要先 `settings delete system peak_refresh_rate` 再装。
+`uninstall.sh` 保持 283 的行为，**卸载时不会还原 `peak_refresh_rate` / `user_refresh_rate`**。
+要彻底退回原厂状态，卸载后手动执行：
+
+```sh
+settings delete system peak_refresh_rate
+settings delete secure user_refresh_rate
+```
+
+否则 XML 虽然还原了，设置数据库里的 144 上限仍然留着。
 
 刷入后先跑 `sh /data/adb/modules/plf110_display_oc/action.sh`，确认四层判定和亮度补偿两段
 都有输出，再切到状态页核对遥测数字与命令输出一致。

@@ -28,4 +28,4 @@
 状态栏下拉后回落 120Hz 已在此前的版本修好，机制在 `service.sh` 的 `maintain_app_request_respect`：
 每 3 秒读一次 `dumpsys oplusscreenmode`，当前台应用有 144 请求而策略被重算掉时重新下发
 `always_respet_apprequestedmode 1`，并把 `com.android.systemui` 排除在外，避免系统自己的投票
-反复覆盖应用请求。本版只给这个 watchdog 补了 `dumpsys` 超时和连续失败退避，逻辑不变。
+反复覆盖应用请求。本版 `service.sh` 未改动，这套逻辑与 283 完全相同。
