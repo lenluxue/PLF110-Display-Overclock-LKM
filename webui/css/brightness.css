@@ -199,19 +199,26 @@
   -webkit-appearance: none;
   appearance: none;
   width: 100%;
-  height: 8px;
-  /* 命中区：轨道仅 8px 高，用透明 padding 把可点区域扩到 ≥44px（审查 🟡 触控目标） */
+  /* 元素本体是透明触控区（≥44px），轨道由 runnable-track 单独画。
+     不再用 background-clip:content-box + padding 画轨——那会让圆角只圆外框，
+     滑轨两端出现方角。 */
+  height: 44px;
   margin: 0 0 2px;
-  padding: 14px 0;
-  background-clip: content-box;
+  padding: 0;
   border: 0;
-  border-radius: 999px;
   outline: none;
+  background: transparent;
+  -webkit-tap-highlight-color: transparent;
+  cursor: pointer;
+}
+
+/* WebKit / Chromium（KernelSU WebView）：轨道画在 runnable-track 上 */
+.gain-slider::-webkit-slider-runnable-track {
+  height: 8px;
+  border-radius: 999px;
   background: linear-gradient(to right,
     var(--accent) var(--fill, 50%),
     var(--surface-3) var(--fill, 50%));
-  -webkit-tap-highlight-color: transparent;
-  cursor: pointer;
 }
 
 /* WebKit / Chromium（KernelSU WebView）thumb */
@@ -220,6 +227,7 @@
   appearance: none;
   width: 24px;
   height: 24px;
+  margin-top: -8px; /* (24 - 8) / 2：相对 track 垂直居中 */
   border: 2.5px solid var(--accent);
   border-radius: 50%;
   background: var(--surface);
@@ -236,7 +244,9 @@
   height: 8px;
   border: 0;
   border-radius: 999px;
-  background: transparent;
+  background: linear-gradient(to right,
+    var(--accent) var(--fill, 50%),
+    var(--surface-3) var(--fill, 50%));
 }
 .gain-slider::-moz-range-thumb {
   width: 24px;
@@ -260,6 +270,7 @@
   font-size: 10.5px;
   color: var(--muted);
   font-variant-numeric: tabular-nums;
+  /* 滑杆元素现在高 44px（透明触控区），刻度紧跟无多余空隙，无需额外 margin */
 }
 
 /* --------------------------------------------------------------------------
