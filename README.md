@@ -16,9 +16,14 @@ Future updates are available through the manager.
 
 ## Current release
 
-**Stable-282**: app refresh-rate WebUI with distinct defaults and manual overrides, search, filters, save and restore.
-Glass styling, per-rate colors and gestures; brightness settings are unified in `brightness.conf`, with a default gain of 92%.
-Keeps the 1399Mbps 144Hz link, fingerprint support and existing boot flow. Installable packages stay in Releases.
+**Stable-285**: rebuilt WebUI — five switchable design languages (MD4 expressive /
+liquid glass / Material 3 / Miuix / Soft UI), a floating bottom dock with long-press
+drag-to-scrub page switching, and a new visual brightness-compensation page (gain,
+sync, curve; hot-reload, no reboot). Keeps the app refresh-rate page (defaults vs
+manual, search, filters, save, restore) and the 1399Mbps 144Hz link, fingerprint
+support and existing boot flow. Installable packages stay in Releases.
+
+See [Stable-285 WebUI](docs/Stable-285-WebUI.md) for the design notes and layout.
 
 ## Compatibility and risks
 
@@ -30,6 +35,7 @@ The brightness gain is a device-specific visual calibration, not a guarantee acr
 
 ## Source and credits
 
+- [Stable-285 WebUI design](docs/Stable-285-WebUI.md)
 - [Stable-282 implementation](docs/Stable-282.md)
 - [Build and ABI reference](docs/Reference-build.md)
 - [Companion flow](docs/Stable-282-Module.md)

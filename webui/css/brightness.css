@@ -1,0 +1,518 @@
+/* ==========================================================================
+   亮度补偿页样式（PLF110 Display Overclock WebUI）
+   配套：webui/index.html 的 #pane-brightness，状态类由 brightness.js 操作。
+   变量全部来自 themes.css，本文件只引用不定义：
+   --bg --surface --surface-2 --surface-3 --text --text-2 --muted
+   --accent --accent-2 --accent-contrast --accent-soft
+   --ok --warn --bad --border --border-subtle
+   --r-card --r-chip --r-dock --shadow-card --shadow-float --inset-press
+   --ease-spring --ease-out --dur --dur-slow --scrim --glass-blur --font
+   ========================================================================== */
+
+/* --------------------------------------------------------------------------
+   1. 共享脉冲动画
+   脏标记圆点与 wait 状态圆点共用：50% 时降到 35% 透明度再恢复。
+   -------------------------------------------------------------------------- */
+@keyframes br-pulse {
+  50% { opacity: .35; }
+}
+
+/* --------------------------------------------------------------------------
+   2. worker 徽标（.worker-badge）
+   chip 徽标，圆点用 currentColor 跟随徽标文字色。
+   状态：online→绿 / offline→灰 / degraded→黄 / error→红 / wait→灰+脉冲。
+   底色统一「rgba 兜底 + color-mix 增强」，旧 WebView 不支持 color-mix 时回退 rgba。
+   -------------------------------------------------------------------------- */
+.worker-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 10px;
+  border: 1px solid transparent;
+  border-radius: 999px;
+  font-size: 11.5px;
+  font-weight: 600;
+  white-space: nowrap;
+  color: var(--muted);
+}
+
+.worker-dot {
+  width: 6px;
+  height: 6px;
+  flex: 0 0 6px;
+  border-radius: 50%;
+  background: currentColor;
+}
+
+/* 在线：绿底绿字 */
+.worker-badge[data-state="online"] {
+  background: rgba(52, 199, 89, .12);
+  background: color-mix(in srgb, var(--ok) 12%, transparent);
+  color: var(--ok);
+}
+
+/* 离线：灰字 */
+.worker-badge[data-state="offline"] {
+  background: rgba(128, 132, 144, .10);
+  background: color-mix(in srgb, var(--muted) 10%, transparent);
+  color: var(--muted);
+}
+
+/* 降级：黄底黄字 */
+.worker-badge[data-state="degraded"] {
+  background: rgba(255, 159, 10, .14);
+  background: color-mix(in srgb, var(--warn) 14%, transparent);
+  color: var(--warn);
+}
+
+/* 错误：红底红字 */
+.worker-badge[data-state="error"] {
+  background: rgba(255, 69, 58, .12);
+  background: color-mix(in srgb, var(--bad) 12%, transparent);
+  color: var(--bad);
+}
+
+/* 等待：灰字 + 圆点脉冲 */
+.worker-badge[data-state="wait"] {
+  background: rgba(128, 132, 144, .10);
+  background: color-mix(in srgb, var(--muted) 10%, transparent);
+  color: var(--muted);
+}
+.worker-badge[data-state="wait"] .worker-dot {
+  animation: br-pulse 1.2s ease-in-out infinite;
+}
+
+/* --------------------------------------------------------------------------
+   3. 英雄区（.br-hero）：全局增益读数 + 右侧 live 状态 pill
+   -------------------------------------------------------------------------- */
+.br-hero {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.br-hero-copy {
+  min-width: 0;
+}
+.br-hero-copy .br-label {
+  display: block;
+  font-size: 12px;
+  color: var(--muted);
+}
+
+/* 大数字：渐变文字（#br-gain） */
+.br-value {
+  display: flex;
+  align-items: baseline;
+  gap: 4px;
+  margin-top: 4px;
+  font-size: 44px;
+  font-weight: 800;
+  line-height: 1.05;
+  font-variant-numeric: tabular-nums;
+}
+#br-gain {
+  background: linear-gradient(135deg, var(--accent), var(--accent-2));
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  -webkit-text-fill-color: transparent;
+}
+.br-unit {
+  font-size: 20px;
+  font-weight: 700;
+  color: var(--muted);
+}
+.br-note {
+  margin: 6px 0 0;
+  font-size: 11.5px;
+  line-height: 1.55;
+  color: var(--muted);
+}
+
+/* 右侧 live 区域：右对齐排一列 */
+.br-hero-side {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 6px;
+}
+
+/* 状态 pill：ok→绿 / warn→黄 / bad→红 / wait(与初始 idle)→灰+脉冲，文字色随状态 */
+.br-live {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 11px;
+  border: 1px solid var(--border-subtle);
+  border-radius: 999px;
+  background: var(--surface-2);
+  color: var(--muted);
+  font-size: 11.5px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.br-live-dot {
+  width: 8px;
+  height: 8px;
+  flex: 0 0 8px;
+  border-radius: 50%;
+  background: currentColor;
+}
+
+.br-live[data-state="ok"] {
+  background: rgba(52, 199, 89, .12);
+  background: color-mix(in srgb, var(--ok) 12%, transparent);
+  border-color: color-mix(in srgb, var(--ok) 26%, var(--border-subtle));
+  color: var(--ok);
+}
+.br-live[data-state="warn"] {
+  background: rgba(255, 159, 10, .14);
+  background: color-mix(in srgb, var(--warn) 14%, transparent);
+  border-color: color-mix(in srgb, var(--warn) 26%, var(--border-subtle));
+  color: var(--warn);
+}
+.br-live[data-state="bad"] {
+  background: rgba(255, 69, 58, .12);
+  background: color-mix(in srgb, var(--bad) 12%, transparent);
+  border-color: color-mix(in srgb, var(--bad) 26%, var(--border-subtle));
+  color: var(--bad);
+}
+.br-live[data-state="wait"],
+.br-live[data-state="idle"] {
+  background: rgba(128, 132, 144, .10);
+  background: color-mix(in srgb, var(--muted) 10%, transparent);
+  color: var(--muted);
+}
+.br-live[data-state="wait"] .br-live-dot,
+.br-live[data-state="idle"] .br-live-dot {
+  animation: br-pulse 1.2s ease-in-out infinite;
+}
+
+/* --------------------------------------------------------------------------
+   4. 增益滑杆（.gain-slider）+ 刻度
+   已填充部分由 JS 写 --fill 百分比驱动；thumb 24px，满足可触摸要求。
+   -------------------------------------------------------------------------- */
+.gain-slider {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 100%;
+  height: 8px;
+  /* 命中区：轨道仅 8px 高，用透明 padding 把可点区域扩到 ≥44px（审查 🟡 触控目标） */
+  margin: 0 0 2px;
+  padding: 14px 0;
+  background-clip: content-box;
+  border: 0;
+  border-radius: 999px;
+  outline: none;
+  background: linear-gradient(to right,
+    var(--accent) var(--fill, 50%),
+    var(--surface-3) var(--fill, 50%));
+  -webkit-tap-highlight-color: transparent;
+  cursor: pointer;
+}
+
+/* WebKit / Chromium（KernelSU WebView）thumb */
+.gain-slider::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 24px;
+  height: 24px;
+  border: 2.5px solid var(--accent);
+  border-radius: 50%;
+  background: var(--surface);
+  box-shadow: var(--shadow-card);
+  cursor: pointer;
+  transition: transform var(--dur) var(--ease-out);
+}
+.gain-slider:active::-webkit-slider-thumb {
+  transform: scale(1.15);
+}
+
+/* Firefox 兼容 */
+.gain-slider::-moz-range-track {
+  height: 8px;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+}
+.gain-slider::-moz-range-thumb {
+  width: 24px;
+  height: 24px;
+  border: 2.5px solid var(--accent);
+  border-radius: 50%;
+  background: var(--surface);
+  box-shadow: var(--shadow-card);
+  cursor: pointer;
+  transition: transform var(--dur) var(--ease-out);
+}
+.gain-slider:active::-moz-range-thumb {
+  transform: scale(1.15);
+}
+
+/* 刻度行 */
+.gain-ticks {
+  display: flex;
+  justify-content: space-between;
+  padding: 0 2px;
+  font-size: 10.5px;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+
+/* --------------------------------------------------------------------------
+   5. 预设胶囊（.preset-chip）
+   -------------------------------------------------------------------------- */
+.preset-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 12px;
+}
+.preset-chip {
+  display: inline-flex;
+  align-items: center;
+  min-height: 36px;
+  padding: 7px 14px;
+  border: 1px solid var(--border-subtle);
+  border-radius: 999px;
+  background: var(--surface-2);
+  color: var(--text-2);
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all var(--dur) var(--ease-out);
+}
+.preset-chip.is-active {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+.preset-chip:active {
+  transform: scale(.96);
+}
+
+/* --------------------------------------------------------------------------
+   6. 开关行（.switch-row）与胶囊开关（.switch）
+   开关 46×28，knob 22px（accent-contrast 白圆），满足可触摸要求。
+   -------------------------------------------------------------------------- */
+.switch-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  padding: 13px 0;
+  border-top: 1px solid var(--border-subtle);
+}
+.switch-row:first-child {
+  padding-top: 4px;
+  border-top: 0;
+}
+
+.switch-copy {
+  flex: 1;
+  min-width: 0;
+}
+.switch-copy strong {
+  display: block;
+  font-size: 13.5px;
+  font-weight: 600;
+  color: var(--text);
+}
+.switch-copy span {
+  display: block;
+  margin-top: 3px;
+  font-size: 11.5px;
+  line-height: 1.5;
+  color: var(--muted);
+}
+
+/* 开关本体：未选 = surface-3 底 + border；选中 = accent 渐变 */
+.switch {
+  position: relative;
+  flex: none;
+  width: 46px;
+  height: 28px;
+  padding: 0;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--surface-3);
+  cursor: pointer;
+  transition: background .26s var(--ease-out), border-color .26s var(--ease-out),
+              transform var(--dur) var(--ease-out);
+  -webkit-tap-highlight-color: transparent;
+}
+.switch[aria-checked="true"] {
+  border-color: transparent;
+  background: linear-gradient(135deg, var(--accent), var(--accent-2));
+}
+.switch-knob {
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: var(--accent-contrast);
+  box-shadow: 0 1px 4px rgba(0, 0, 0, .2);
+  transition: transform .26s var(--ease-spring);
+}
+.switch[aria-checked="true"] .switch-knob {
+  transform: translateX(18px);
+}
+/* 按压反馈 */
+.switch:active {
+  transform: scale(.96);
+}
+
+/* --------------------------------------------------------------------------
+   7. 曲线编辑卡（#br-curve-card）
+   卡片容器沿用 .stat-card，这里只处理头部、SVG 与读数网格。
+   -------------------------------------------------------------------------- */
+.curve-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 10px;
+}
+
+/* SVG 编辑器：禁止滚动与选中，拖拽由 JS 接管 */
+.curve-svg {
+  display: block;
+  width: 100%;
+  height: auto;
+  margin-top: 4px;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+.curve-grid {
+  stroke: var(--border-subtle);
+  stroke-width: 1;
+}
+.curve-area {
+  fill: var(--accent-soft);
+  opacity: .5;
+}
+.curve-line {
+  fill: none;
+  stroke: var(--accent);
+  stroke-width: 2.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.curve-dot {
+  fill: var(--surface);
+  stroke: var(--accent);
+  stroke-width: 2.5;
+  cursor: grab;
+  transition: r .15s var(--ease-out), stroke .15s var(--ease-out);
+}
+.curve-dot.is-dragging {
+  cursor: grabbing;
+  stroke: var(--accent-2);
+}
+
+/* 四格读数 */
+.curve-readouts {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 6px;
+  margin-top: 10px;
+}
+.curve-readout {
+  padding: 8px 4px;
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--r-chip);
+  background: var(--surface-2);
+  text-align: center;
+}
+.cr-label {
+  display: block;
+  margin-bottom: 3px;
+  font-size: 10px;
+  color: var(--muted);
+}
+.cr-value {
+  display: block;
+  font-size: 13.5px;
+  font-weight: 700;
+  color: var(--text);
+  font-variant-numeric: tabular-nums;
+}
+
+/* --------------------------------------------------------------------------
+   8. 高端额外修正行（.extra-row）
+   文案 + 内嵌 cr-value + 独立滑杆（.extra-slider）。
+   -------------------------------------------------------------------------- */
+.extra-row {
+  padding: 13px 0 2px;
+  border-top: 1px solid var(--border-subtle);
+}
+/* strong 内嵌的 .cr-value 沿用 13.5px 加粗数字 */
+.extra-row .switch-copy strong .cr-value {
+  display: inline;
+  font-weight: 700;
+}
+.extra-slider {
+  margin-top: 6px;
+}
+
+/* --------------------------------------------------------------------------
+   9. 保存行（.br-save-row）：脏标记 + 状态文案 + 紧凑按钮
+   -------------------------------------------------------------------------- */
+.br-save-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+.br-save-copy {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 12.5px;
+  color: var(--muted);
+}
+/* 脏标记：8px accent 圆点脉冲；显隐由 [hidden] 控制（全局规则已处理） */
+.br-dirty-dot {
+  width: 8px;
+  height: 8px;
+  flex: 0 0 8px;
+  border-radius: 50%;
+  background: var(--accent);
+  animation: br-pulse 1.2s ease-in-out infinite;
+}
+.br-save-actions {
+  display: flex;
+  gap: 8px;
+}
+/* 保存行按钮用紧凑尺寸 */
+.br-save-actions .secondary-button,
+.br-save-actions .primary-button {
+  min-height: 36px;
+  padding: 8px 14px;
+  font-size: 12.5px;
+}
+/* 保存按钮禁用态（基础按钮样式之外补一层） */
+#br-save:disabled {
+  opacity: .45;
+  pointer-events: none;
+}
+
+/* --------------------------------------------------------------------------
+   10. 减弱动态效果：脉冲动画基本静止
+   -------------------------------------------------------------------------- */
+@media (prefers-reduced-motion: reduce) {
+  .worker-badge[data-state="wait"] .worker-dot,
+  .br-live[data-state="wait"] .br-live-dot,
+  .br-live[data-state="idle"] .br-live-dot,
+  .br-dirty-dot {
+    animation: none;
+  }
+}

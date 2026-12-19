@@ -2,6 +2,14 @@
 
 > lenluxue
 
+## [1.12.2-Stable-285] - 2026-12-19
+
+- WebUI 重构：五套可切换设计语言（MD4 表现力 / 液态玻璃 / Material 3 / Miuix / Soft UI），深浅色独立，选择保存在本机。
+- 底部导航改为悬浮 scrub 底栏：长按抬起后左右拖动擦选切页，激活图标 1.24×、兄弟压暗、进度轨、图标+标签气泡与触觉反馈；短按直接切页，不支持 PointerEvent 的宿主自动降级。
+- 新增亮度补偿页：增益滑杆（70–100，步进 0.1）、内核同步开关、曲线 SVG 编辑器（拐点/低中高三段/低端压暗/高端修正），校验与内核 `brightness_gain.h`/`brightness_config.h` 逐条一致，保存后 worker 热读生效。
+- `api.sh` 新增 `brightness-get` / `brightness-set` / `live` 命令；状态页扩展四层链路判定、内核/亮度链路与设备遥测，进入页面每 5 秒轮询。
+- 样式拆分 `webui/css/`（themes/base/apps/brightness/status/dock/overlay），`style.css` 保留为聚合入口；新增 `webui/js/scrub-dock.js`、`webui/js/brightness.js`。KO、worker 与启动流程不变。
+
 ## [1.12.2-Stable-284] - 2026-12-06
 
 - `action.sh` 新增四层判定、亮度补偿诊断与 `--json` 输出。

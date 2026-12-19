@@ -1,0 +1,320 @@
+/* ============================================================
+   dock.css — scrub 底栏（PLF110 WebUI 核心交互）
+
+   状态契约（JS：scrub-dock.js 写入）：
+   · 类：.dock.is-lifted（长按抬起）/.dock.is-scrubbing（拖动擦选）
+        .dock-item.active（当前页，与 aria-selected 同步）
+        .dock-item.is-target（擦选预览目标）
+        .dock-tooltip.is-visible（透明度动画，显隐由 hidden 属性控制）
+   · 变量：--dock-x（pill 水平位移，px）
+          --rail-progress（0–100 数字）
+          --tooltip-x（气泡锚点，px）
+   本文件只引用 themes.css 提供的变量，不定义取值。
+   ============================================================ */
+
+/* ---------- 1. 底座 ---------- */
+.dock {
+  position: fixed;
+  left: 50%;
+  bottom: max(12px, env(safe-area-inset-bottom));
+  z-index: 90;
+  display: flex;
+  align-items: center;
+  width: min(calc(100% - 24px), 480px);
+  height: 66px;
+  padding: 0 5px;
+  border: 1px solid var(--nav-border);
+  border-radius: var(--r-dock);
+  background: var(--nav-bg);
+  box-shadow: var(--nav-shadow);
+  backdrop-filter: var(--glass-blur);
+  -webkit-backdrop-filter: var(--glass-blur);
+  transform: translateX(-50%);
+  transition: transform .38s var(--ease-spring), box-shadow .38s var(--ease-spring);
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  isolation: isolate;
+  -webkit-tap-highlight-color: transparent;
+}
+
+/* 长按 220ms 抬起：上浮 + 微放大，spring 弹性回位 */
+.dock.is-lifted {
+  transform: translateX(-50%) translateY(-10px) scale(1.045);
+  box-shadow: var(--nav-shadow-lifted);
+}
+
+/* ---------- 2. 滑动胶囊（位置由 --dock-x 驱动） ---------- */
+.dock-pill {
+  position: absolute;
+  top: 5px;
+  bottom: 5px;
+  left: 5px;
+  z-index: 0;
+  width: calc((100% - 10px) / 4);
+  border-radius: calc(var(--r-dock) - 6px);
+  background: var(--nav-pill-bg);
+  border: 1px solid var(--nav-border);
+  box-shadow: var(--nav-pill-shadow);
+  transform: translateX(var(--dock-x, 0px));
+  transition: transform .36s var(--ease-spring);
+  pointer-events: none;
+}
+
+/* 擦选拖拽：近线性快速跟随手指，消除弹簧滞后；
+   松手后 is-scrubbing 移除，自动恢复 spring 回弹 */
+.dock.is-scrubbing .dock-pill {
+  transition: transform .05s linear;
+}
+
+/* ---------- 3. 擦选进度轨道 ---------- */
+.dock-rail {
+  position: absolute;
+  left: 16px;
+  right: 16px;
+  bottom: 3px;
+  z-index: 2;
+  height: 3px;
+  border-radius: 999px;
+  background: var(--surface-3);
+  overflow: hidden;
+  opacity: 0;
+  transition: opacity .18s;
+  pointer-events: none;
+}
+
+.dock.is-scrubbing .dock-rail {
+  opacity: 1;
+}
+
+.dock-rail-fill {
+  height: 100%;
+  width: calc(var(--rail-progress, 0) * 1%);
+  border-radius: inherit;
+  background: linear-gradient(90deg, var(--accent), var(--accent-2));
+}
+
+/* ---------- 4. 条目 ---------- */
+.dock-item {
+  position: relative;
+  z-index: 1;
+  flex: 1;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--nav-text);
+  font: inherit;
+  cursor: pointer;
+  transition: color .18s;
+  outline: none;
+}
+
+.dock-item:focus-visible {
+  border-radius: calc(var(--r-dock) - 8px);
+  box-shadow: 0 0 0 2px var(--accent);
+}
+
+.dock-item svg {
+  width: 21px;
+  height: 21px;
+  fill: currentColor;
+  transform-origin: center;
+  /* 位移用 spring，光晕 filter 用线性渐变，避免 halo 跟随弹簧曲线抽搐 */
+  transition: transform .3s var(--ease-spring), filter .18s var(--ease-out);
+}
+
+.dock-label {
+  font-size: 10.5px;
+  font-weight: 600;
+  letter-spacing: .1px;
+  opacity: .92;
+  transition: opacity .18s;
+}
+
+/* ---------- 5. 激活态 ---------- */
+.dock-item.active {
+  color: var(--nav-text-active);
+}
+
+.dock-item.active svg {
+  transform: scale(1.24);
+}
+
+.dock-item.active .dock-label {
+  font-weight: 700;
+  opacity: 1;
+}
+
+/* ---------- 6. 擦选态 ---------- */
+/* 非目标项整体压暗、图标缩小让位：
+   保持原色 + opacity .45（文字与图标一起变淡），
+   对比度随背景仍达标，比换 --nav-text-dim 更自然 */
+.dock.is-scrubbing .dock-item:not(.is-target) {
+  opacity: .45;
+}
+
+.dock.is-scrubbing .dock-item:not(.is-target) svg {
+  transform: scale(.86);
+}
+
+/* 目标项预览放大：未激活时 1.12，逼近激活态的 1.24 */
+.dock-item.is-target:not(.active) svg {
+  transform: scale(1.12);
+}
+
+.dock.is-scrubbing .dock-item.is-target {
+  color: var(--nav-text-active);
+}
+
+/* 抬起时激活图标带主题光晕 */
+.dock.is-lifted .dock-item.active svg {
+  filter: drop-shadow(0 4px 12px var(--nav-halo));
+}
+
+/* ---------- 7. 工具提示（图标 + 标签 + 提示） ---------- */
+/* 显隐由 JS 的 hidden 属性控制（全局 [hidden] 已兜底）；
+   .is-visible 只负责透明度/位移动画：JS 先摘 hidden，
+   下一帧再加 .is-visible，保证过渡能播放 */
+.dock-tooltip {
+  position: absolute;
+  bottom: calc(100% + 12px);
+  left: var(--tooltip-x, 50%);
+  z-index: 3;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 13px;
+  border-radius: 999px;
+  background: var(--surface);
+  border: 1px solid var(--nav-border);
+  box-shadow: var(--nav-shadow-lifted);
+  backdrop-filter: var(--glass-blur);
+  -webkit-backdrop-filter: var(--glass-blur);
+  opacity: 0;
+  transform: translateX(-50%) translateY(5px) scale(.92);
+  transform-origin: bottom center;
+  transition: opacity .16s var(--ease-out), transform .16s var(--ease-out);
+  pointer-events: none;
+  white-space: nowrap;
+}
+
+.dock-tooltip.is-visible {
+  opacity: 1;
+  transform: translateX(-50%) translateY(0) scale(1);
+}
+
+.dock-tooltip-label {
+  font-size: 12.5px;
+  font-weight: 700;
+  color: var(--nav-text-active);
+}
+
+.dock-tooltip-hint {
+  font-size: 10.5px;
+  color: var(--muted);
+  padding-left: 10px;
+  border-left: 1px solid var(--border);
+}
+
+/* ============================================================
+   主题专属覆盖（按 html[data-theme-id] 分节，写在最后）
+   ============================================================ */
+
+/* ---------- Miuix：隐藏胶囊，实心圆底高对比 ---------- */
+html[data-theme-id="miuix"] .dock {
+  border-radius: var(--r-dock);
+}
+
+html[data-theme-id="miuix"] .dock-pill {
+  display: none;
+}
+
+html[data-theme-id="miuix"] .dock-item.active::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  margin: auto;
+  z-index: -1;
+  width: 38px;
+  height: 38px;
+  border-radius: 50%;
+  background: linear-gradient(135deg, var(--accent), var(--accent-2));
+  box-shadow: 0 6px 14px -4px var(--nav-halo);
+}
+
+html[data-theme-id="miuix"] .dock-item.active svg {
+  color: var(--accent-contrast);
+}
+
+html[data-theme-id="miuix"] .dock-item {
+  color: var(--nav-text);
+}
+
+html[data-theme-id="miuix"] .dock-item.active .dock-label {
+  color: var(--accent);
+}
+
+/* ---------- Soft UI：新拟态，凹陷胶囊 + 柔光底座 ---------- */
+/* 底座阴影保持 themes.css 为该主题定义的 --nav-shadow，不再覆盖成
+   --shadow-card（与卡片同级会让底栏层次错乱）；浅深色共用此规则，
+   变量各自解析。pill 的 inset-press 凹陷不动 */
+html[data-theme-id="soft"] .dock {
+  box-shadow: var(--nav-shadow);
+}
+
+html[data-theme-id="soft"] .dock-pill {
+  background: var(--surface-3);
+  box-shadow: var(--inset-press);
+  border-color: transparent;
+}
+
+html[data-theme-id="soft"] .dock-item.active svg {
+  color: var(--accent);
+}
+
+/* ---------- 液态玻璃：顶部高光边，深色减弱 ---------- */
+html[data-theme-id="glass"] .dock {
+  box-shadow: var(--nav-shadow), inset 0 1px 0 rgba(255, 255, 255, .35);
+}
+
+html[data-theme-id="glass"][data-theme="dark"] .dock {
+  box-shadow: var(--nav-shadow), inset 0 1px 0 rgba(255, 255, 255, .06);
+}
+
+/* 浅色玻璃上白底白 pill 叠加对比 ≈1.01:1，边界不可见：
+   换成蓝染色 + 蓝调半透明白描边，深色版保持现状 */
+html[data-theme-id="glass"]:not([data-theme="dark"]) .dock-pill {
+  background: rgba(10, 132, 255, .16);
+  border-color: rgba(10, 132, 255, .25);
+}
+
+html[data-theme-id="glass"][data-theme="dark"] .dock-pill {
+  background: rgba(255, 255, 255, .09);
+}
+
+/* 浅色玻璃上 --surface-3 混合后接近白色，进度轨底色不可见：给深一档的蓝灰 */
+html[data-theme-id="glass"]:not([data-theme="dark"]) .dock-rail {
+  background: rgba(0, 60, 120, .12);
+}
+
+/* ---------- Material 3：更低圆角、克制的胶囊 ---------- */
+html[data-theme-id="m3"] .dock {
+  border-radius: var(--r-dock);
+}
+
+html[data-theme-id="m3"] .dock-pill {
+  background: var(--surface-2);
+}
+
+/* ---------- MD4：默认即可，胶囊加 1px 强调色微光 ---------- */
+/* 不支持 color-mix 的旧内核自动回退到前一条 nav-border */
+html[data-theme-id="md4"] .dock-pill {
+  border-color: var(--nav-border);
+  border-color: color-mix(in srgb, var(--accent) 18%, transparent);
+}

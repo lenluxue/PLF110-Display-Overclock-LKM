@@ -1,0 +1,398 @@
+/* ============================================================
+   overlay.css — 弹层与浮层样式（PLF110 Display Overclock · KernelSU WebUI）
+   ------------------------------------------------------------
+   覆盖组件：
+     1. 底部弹层  .sheet-backdrop > .rate-sheet（应用刷新率配置）
+     2. 确认对话框 dialog.confirm-dialog（恢复配置确认）
+     3. 全局提示  .toast
+   依赖：
+     · themes.css —— 提供全部 --bg / --surface / --accent 等变量取值
+     · base.css  —— 提供 .icon-button / .secondary-button /
+                     .primary-button / .danger-button 基础样式
+     · overlay-navigation.js —— 返回手势向遮罩 / 对话框写入
+       --back-x / --back-scale / --back-progress 与
+       .is-back-preview / .is-back-returning 类，并读取
+       --overlay-exit-transform（本文件第 4 节消费）
+   层级约定：dock 90 < 弹层 / 对话框 100 < toast 120
+   ============================================================ */
+
+/* ============================================================
+   1. 底部弹层：遮罩
+   ============================================================ */
+.sheet-backdrop {
+  position: fixed;
+  z-index: 100;
+  inset: 0;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  /* sheet 自身已含 safe-area（第 51 行），backdrop 只保留水平留白，避免双份 */
+  padding: 0 12px;
+  background: var(--scrim);
+  animation: plf-fade .2s ease-out;
+  /* 水平位移留给返回手势，垂直方向仍可正常滚动 */
+  touch-action: pan-y;
+}
+/* 关闭中：停止响应点击，淡出结束后由 app.js 置 [hidden] */
+.sheet-backdrop.is-closing {
+  pointer-events: none;
+  animation: plf-fade-out .2s ease-out forwards;
+}
+
+/* ============================================================
+   2. 底部弹层：卡片
+   ============================================================ */
+.rate-sheet {
+  width: 100%;
+  max-width: var(--content-max);
+  max-height: calc(100vh - 32px);
+  max-height: calc(100dvh - 32px - env(safe-area-inset-bottom));
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 10px 16px calc(14px + env(safe-area-inset-bottom));
+  background: var(--surface);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--r-card);
+  box-shadow: var(--shadow-float);
+  backdrop-filter: var(--glass-blur);
+  -webkit-backdrop-filter: var(--glass-blur);
+  animation: plf-sheet-in .3s var(--ease-out);
+}
+.sheet-backdrop.is-closing .rate-sheet {
+  animation: plf-sheet-out .2s ease-out forwards;
+}
+
+/* 拖拽指示条 */
+.sheet-handle {
+  width: 36px;
+  height: 4.5px;
+  margin: 4px auto 12px;
+  background: var(--surface-3);
+  border-radius: 999px;
+}
+
+/* 头部：应用图标 + 名称 / 包名 + 关闭按钮 */
+.sheet-heading {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.sheet-icon {
+  position: relative;
+  display: flex;
+  width: 44px;
+  height: 44px;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  color: var(--text-2);
+  background: var(--surface-2);
+  border-radius: 13px;
+}
+.sheet-icon img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.sheet-icon svg {
+  width: 24px;
+  height: 24px;
+}
+.sheet-app-copy {
+  flex: 1;
+  min-width: 0;
+}
+.sheet-app-copy h2 {
+  margin: 0;
+  overflow: hidden;
+  color: var(--text);
+  font-size: 16px;
+  font-weight: 700;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.sheet-app-copy p {
+  margin: 2px 0 0;
+  overflow: hidden;
+  color: var(--muted);
+  font-size: 11.5px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.sheet-close {
+  flex: none;
+}
+
+/* 策略说明条 */
+.policy-hint {
+  margin: 12px 0 0;
+  padding: 9px 12px;
+  color: var(--muted);
+  background: var(--surface-2);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--r-chip);
+  font-size: 12px;
+  line-height: 1.6;
+}
+
+/* 选项分组标题 */
+.choice-label {
+  margin: 14px 0 8px;
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+/* 刷新率五档选项（自动 / 60 / 90 / 120 / 144） */
+.rate-options {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 6px;
+}
+.rate-option {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  padding: 11px 4px 9px;
+  color: var(--text-2);
+  background: var(--surface-2);
+  border: 1.5px solid var(--border-subtle);
+  border-radius: var(--r-chip);
+  cursor: pointer;
+  font: inherit;
+  transition: all var(--dur);
+}
+.rate-option[aria-checked="true"] {
+  background: var(--accent-soft);
+  border-color: var(--accent);
+}
+/* ColorOS 17 只读模式：app.js 会给全部选项加 disabled */
+.rate-option:disabled {
+  opacity: .5;
+}
+.rate-option-label {
+  font-size: 12px;
+  font-weight: 600;
+}
+.radio-indicator {
+  width: 9px;
+  height: 9px;
+  background: var(--surface-3);
+  border-radius: 50%;
+  transition: background var(--dur);
+}
+.rate-option[aria-checked="true"] .radio-indicator {
+  background: var(--accent);
+}
+
+/* 档位配色：选中态跟随各刷新率色。
+   先 rgba 兜底，再用 color-mix 精确跟随 themes.css 的档位色 */
+.rate-option.is-rate-60[aria-checked="true"] {
+  background: rgba(52, 199, 89, .12);
+  background: color-mix(in srgb, var(--rate-60) 12%, transparent);
+  border-color: var(--rate-60);
+  color: var(--rate-60);
+}
+.rate-option.is-rate-90[aria-checked="true"] {
+  background: rgba(33, 111, 219, .12);
+  background: color-mix(in srgb, var(--rate-90) 12%, transparent);
+  border-color: var(--rate-90);
+  color: var(--rate-90);
+}
+.rate-option.is-rate-120[aria-checked="true"] {
+  background: rgba(232, 162, 28, .12);
+  background: color-mix(in srgb, var(--rate-120) 12%, transparent);
+  border-color: var(--rate-120);
+  color: var(--rate-120);
+}
+.rate-option.is-rate-144[aria-checked="true"] {
+  background: rgba(128, 96, 236, .12);
+  background: color-mix(in srgb, var(--rate-144) 12%, transparent);
+  border-color: var(--rate-144);
+  color: var(--rate-144);
+}
+
+/* 底部动作行：取消 / 保存 */
+.sheet-actions {
+  display: flex;
+  gap: 10px;
+  margin-top: 16px;
+}
+.sheet-actions .secondary-button,
+.sheet-actions .primary-button {
+  flex: 1;
+  justify-content: center;
+  padding: 12px 0;
+}
+
+/* ============================================================
+   3. 确认对话框（<dialog>）
+   ============================================================ */
+.confirm-dialog {
+  z-index: 100; /* 约定同弹层一层；打开后位于顶层，由 UA 居中 */
+  width: min(calc(100% - 48px), 340px);
+  padding: 22px 20px 16px;
+  color: var(--text);
+  background: var(--surface);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--r-card);
+  box-shadow: var(--shadow-float);
+  backdrop-filter: var(--glass-blur);
+  -webkit-backdrop-filter: var(--glass-blur);
+  /* 水平位移留给返回手势 */
+  touch-action: pan-y;
+}
+.confirm-dialog::backdrop {
+  background: var(--scrim);
+}
+.confirm-dialog[open] {
+  animation: plf-dialog-in .22s var(--ease-out);
+}
+.confirm-dialog[open]::backdrop {
+  animation: plf-fade .2s ease-out;
+}
+.confirm-dialog.is-closing {
+  pointer-events: none;
+  animation: plf-dialog-out .2s ease-out forwards;
+}
+.confirm-dialog.is-closing::backdrop {
+  animation: plf-fade-out .2s ease-out forwards;
+}
+.dialog-mark {
+  display: flex;
+  width: 44px;
+  height: 44px;
+  align-items: center;
+  justify-content: center;
+  margin: 0 auto 12px;
+  color: var(--bad);
+  background: var(--accent-soft);
+  border-radius: 50%;
+}
+.dialog-mark svg {
+  width: 22px;
+  height: 22px;
+}
+.confirm-dialog h2 {
+  margin: 0;
+  font-size: 16px;
+  text-align: center;
+}
+.confirm-dialog p {
+  margin: 8px 0 0;
+  color: var(--text-2);
+  font-size: 12.5px;
+  line-height: 1.6;
+  text-align: center;
+}
+.dialog-actions {
+  display: flex;
+  gap: 10px;
+  margin-top: 18px;
+}
+.dialog-actions button {
+  flex: 1;
+  justify-content: center;
+}
+
+/* ============================================================
+   4. 返回手势联动（overlay-navigation.js 契约）
+   ============================================================ */
+/* 拖动预览：面板跟随 --back-x / --back-scale，遮罩背景自身不动。
+   不加 animation:none —— 否则取消手势、类移除后 animation-name
+   由 none 变回 plf-sheet-in 会重放进场动画，造成闪跳 */
+.sheet-backdrop.is-back-preview .rate-sheet,
+.confirm-dialog.is-back-preview {
+  transform: translate3d(var(--back-x, 0px), 0, 0) scale(var(--back-scale, 1));
+  transition: none;
+}
+/* 松手回弹：transform 归位 + 短过渡，回到原位后由 JS 清除类与变量 */
+.sheet-backdrop.is-back-returning .rate-sheet,
+.confirm-dialog.is-back-returning {
+  transform: translate3d(0, 0, 0) scale(1);
+  transition: transform .2s var(--ease-out);
+}
+
+/* ============================================================
+   5. 全局浮层提示
+   ============================================================ */
+.toast {
+  position: fixed;
+  left: 50%;
+  bottom: calc(96px + env(safe-area-inset-bottom));
+  z-index: 120;
+  max-width: calc(100% - 40px);
+  padding: 10px 18px;
+  color: var(--text);
+  background: var(--surface-2);
+  border: 1px solid var(--border-subtle);
+  border-radius: 999px;
+  box-shadow: var(--shadow-float);
+  backdrop-filter: var(--glass-blur);
+  -webkit-backdrop-filter: var(--glass-blur);
+  font-size: 12.5px;
+  font-weight: 600;
+  text-align: center;
+  opacity: 0;
+  pointer-events: none;
+  transform: translateX(-50%) translateY(8px);
+  transition: opacity .22s, transform .22s var(--ease-out);
+}
+.toast.is-visible {
+  opacity: 1;
+  transform: translateX(-50%) translateY(0);
+}
+
+/* ============================================================
+   6. 关键帧动画
+   ============================================================ */
+/* 遮罩淡入 / 淡出 */
+@keyframes plf-fade {
+  from { opacity: 0; }
+}
+@keyframes plf-fade-out {
+  to { opacity: 0; }
+}
+
+/* 弹层进入：上滑 + 淡入 */
+@keyframes plf-sheet-in {
+  from {
+    opacity: .6;
+    transform: translateY(28px);
+  }
+}
+/* 弹层退出：从手势预览位置（--overlay-exit-transform）起手，
+   终点叠加 --back-x / --back-scale，与预览位置无缝衔接 */
+@keyframes plf-sheet-out {
+  from {
+    opacity: 1;
+    transform: var(--overlay-exit-transform, translate3d(0, 0, 0) scale(1));
+  }
+  to {
+    opacity: 0;
+    transform: translate3d(var(--back-x, 0px), 26px, 0) scale(calc(var(--back-scale, 1) - .015));
+  }
+}
+
+/* 对话框进入：缩放 .96 → 1 + 淡入 */
+@keyframes plf-dialog-in {
+  from {
+    opacity: 0;
+    transform: scale(.96);
+  }
+}
+/* 对话框退出：同样从手势预览位置起手 */
+@keyframes plf-dialog-out {
+  from {
+    opacity: 1;
+    transform: var(--overlay-exit-transform, translate3d(0, 0, 0) scale(1));
+  }
+  to {
+    opacity: 0;
+    transform: translate3d(var(--back-x, 0px), 12px, 0) scale(calc(var(--back-scale, 1) - .025));
+  }
+}

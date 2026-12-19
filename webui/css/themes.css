@@ -1,0 +1,950 @@
+/* ============================================================================
+   PLF110 WebUI · 主题变量文件（themes.css）
+   ----------------------------------------------------------------------------
+   职责：只定义 CSS 自定义属性（+ 壁纸氛围层几何），不写组件布局。
+   组件 CSS（base/apps/status/brightness/dock/overlay）一律只引用本文件的变量。
+
+   ── 主题机制 ────────────────────────────────────────────────────────────────
+   · html[data-theme-id="md4|glass|m3|miuix|soft"] 选择设计语言（五套）。
+   · html[data-theme="light"|"dark"] 深浅锁定：JS 加载后总会写入其中一个
+     （"跟随系统"模式也由 JS 依据系统深浅写入 light/dark）。
+   · 每套主题 = 浅色块 + 追加 [data-theme="dark"] 的深色变体。
+   · :root 携带 md4 浅色全套默认值，保证 JS 生效前首屏即可正确渲染。
+
+   ── z-index 约定（全站分层）────────────────────────────────────────────────
+   · 0    —— .wall 壁纸氛围层（本文件，固定铺底）
+   · 1    —— .app-shell 内容层（base.css）
+   · ≥90  —— 固定层：.dock 底栏、.sheet-backdrop / 弹窗（dock.css/overlay.css）
+   ============================================================================ */
+
+:root {
+  color-scheme: light dark; /* 跟随系统；下方 data-theme 锁定规则覆盖 */
+
+  /* ===== 全主题通用常量（不随主题变化） ===== */
+  --scrim: rgba(10, 14, 20, .45);          /* 遮罩 scrim，深浅一致 */
+  --content-max: 560px;                    /* 内容最大宽度 */
+  --dur: 180ms;                            /* 常规动效时长 */
+  --dur-slow: 380ms;                       /* 缓慢动效时长 */
+  --ease-spring: cubic-bezier(.22, 1.12, .3, 1);
+  --ease-out: cubic-bezier(.2, .7, .2, 1);
+
+  /* ===== 刷新率标签色（浅色基准；深色块内可微调提亮） ===== */
+  --rate-60: #146C2E;                      /* 60Hz 绿 */
+  --rate-90: #0B6FD6;                      /* 90Hz 浅蓝 */
+  --rate-120: #9A6B00;                     /* 120Hz 金（深底注意对比） */
+  --rate-144: #C2255C;                     /* 144Hz 粉 */
+  --rate-auto: var(--text-2);              /* 自动档：跟随次级文字色 */
+
+  /* ==========================================================================
+     主题 1 · MD4 表现力（默认主题，:root 即其浅色全套值）
+     立体色调容器、彩色投影、生动强调；Google Sans 系字体
+     ========================================================================== */
+  --font: "Google Sans Text", "Product Sans", "Noto Sans SC", system-ui, -apple-system, "PingFang SC", "HarmonyOS Sans SC", sans-serif;
+  --r-card: 28px;
+  --r-chip: 12px;
+  --r-dock: 26px;
+  --glass-blur: none;                      /* 非玻璃主题关闭 backdrop-filter */
+
+  /* 表面与文字 */
+  --bg: #F4F1FB;
+  --surface: #FFFFFF;
+  --surface-2: #F7F2FF;
+  --surface-3: #EFE8FB;
+  --text: #1B1B21;
+  --text-2: #49454F;
+  --muted: #6B6672;
+
+  /* 强调与语义色 */
+  --accent: #4B48C9;
+  --accent-2: #8F3FC7;
+  --accent-contrast: #FFFFFF;
+  --accent-soft: #E8E1F9;
+  --ok: #1B873F;
+  --warn: #8F5C00;
+  --bad: #BA1A1A;
+
+  /* 描边 */
+  --border: #E4DFF0;
+  --border-subtle: #EEEAF6;
+
+  /* 投影带紫调 */
+  --shadow-card: 0 1px 2px rgba(75, 60, 140, .05), 0 8px 24px -10px rgba(75, 60, 140, .16);
+  --shadow-float: 0 14px 36px -10px rgba(75, 60, 140, .26);
+  --inset-press: inset 0 1.5px 3px rgba(75, 60, 140, .12);
+
+  /* 底栏 */
+  --nav-bg: #FFFFFF;
+  --nav-border: #E4DFF0;
+  --nav-pill-bg: #EFE7FD;
+  --nav-pill-shadow: 0 2px 10px rgba(75, 60, 140, .18);
+  --nav-halo: rgba(91, 91, 214, .35);
+  --nav-shadow: 0 12px 32px -8px rgba(75, 60, 140, .28);
+  --nav-shadow-lifted: 0 20px 44px -10px rgba(75, 60, 140, .38);
+  --nav-text: #5F5A75;
+  --nav-text-dim: #7A7397;
+  --nav-text-active: #5B5BD6;
+
+  /* 壁纸氛围光斑 */
+  --wall-a: #D9C8FF;
+  --wall-b: #C8D6FF;
+  --wall-c: #FFC8EF;
+  --wall-opacity: .55;
+}
+
+/* ============================================================================
+   壁纸氛围层 · 通用几何
+   颜色/透明度全部走 --wall-a/b/c 与 --wall-opacity 变量；
+   HTML 已有 .wall > .wall-blob-a/b/c 三个光斑，这里只补几何。
+   z-index:0 铺底，内容层 .app-shell 由 base.css 置于 z-index:1 之上。
+   ============================================================================ */
+.wall {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+.wall-blob {
+  position: absolute;
+  border-radius: 50%;
+  filter: blur(70px);
+  opacity: var(--wall-opacity);
+}
+.wall-blob-a { width: 480px; height: 480px; top: -120px; left: -80px;  background: var(--wall-a); }
+.wall-blob-b { width: 420px; height: 420px; bottom: 6%; right: -100px;   background: var(--wall-b); }
+.wall-blob-c { width: 360px; height: 360px; top: 36%; right: -60px;      background: var(--wall-c); }
+
+/* ============================================================================
+   深浅锁定 · 表单控件观感
+   JS 加载后 html 必带 data-theme="light|dark"；锁定规则同时修正
+   原生控件（range/checkbox/select/滚动条等）的 color-scheme。
+   ============================================================================ */
+html[data-theme="light"] { color-scheme: light; }
+html[data-theme="dark"]  { color-scheme: dark; }
+
+/* ============================================================================
+   主题 1 · MD4 表现力（浅色值与 :root 默认一致，显式列出便于对照维护）
+   ============================================================================ */
+html[data-theme-id="md4"] {
+  --font: "Google Sans Text", "Product Sans", "Noto Sans SC", system-ui, -apple-system, "PingFang SC", "HarmonyOS Sans SC", sans-serif;
+  --r-card: 28px;
+  --r-chip: 12px;
+  --r-dock: 26px;
+  --glass-blur: none;
+
+  --bg: #F4F1FB;
+  --surface: #FFFFFF;
+  --surface-2: #F7F2FF;
+  --surface-3: #EFE8FB;
+  --text: #1B1B21;
+  --text-2: #49454F;
+  --muted: #6B6672;
+
+  --accent: #4B48C9;
+  --accent-2: #8F3FC7;
+  --accent-contrast: #FFFFFF;
+  --accent-soft: #E8E1F9;
+  --ok: #1B873F;
+  --warn: #8F5C00;
+  --bad: #BA1A1A;
+
+  --border: #E4DFF0;
+  --border-subtle: #EEEAF6;
+
+  --shadow-card: 0 1px 2px rgba(75, 60, 140, .05), 0 8px 24px -10px rgba(75, 60, 140, .16);
+  --shadow-float: 0 14px 36px -10px rgba(75, 60, 140, .26);
+  --inset-press: inset 0 1.5px 3px rgba(75, 60, 140, .12);
+
+  --nav-bg: #FFFFFF;
+  --nav-border: #E4DFF0;
+  --nav-pill-bg: #EFE7FD;
+  --nav-pill-shadow: 0 2px 10px rgba(75, 60, 140, .18);
+  --nav-halo: rgba(91, 91, 214, .35);
+  --nav-shadow: 0 12px 32px -8px rgba(75, 60, 140, .28);
+  --nav-shadow-lifted: 0 20px 44px -10px rgba(75, 60, 140, .38);
+  --nav-text: #5F5A75;
+  --nav-text-dim: #7A7397;
+  --nav-text-active: #5B5BD6;
+
+  --wall-a: #D9C8FF;
+  --wall-b: #C8D6FF;
+  --wall-c: #FFC8EF;
+  --wall-opacity: .55;
+
+  --rate-auto: var(--text-2);
+}
+
+/* ── MD4 深色：紫色投影转黑，nav 底 #201F2C ── */
+html[data-theme-id="md4"][data-theme="dark"] {
+  --bg: #14131B;
+  --surface: #1E1D27;
+  --surface-2: #252434;
+  --surface-3: #2C2A3E;
+  --text: #E6E1F5;
+  --text-2: #C9C4DA;
+  --muted: #9A93B4;
+
+  --accent: #C3BDFF;
+  --accent-2: #E1B9FF;
+  --accent-contrast: #241B4D;
+  --accent-soft: #2E2A4A;
+  --ok: #7BD88F;
+  --warn: #FFD66E;
+  --bad: #FFB4AB;
+
+  --border: #38364E;
+  --border-subtle: #2B2940;
+
+  --shadow-card: 0 1px 2px rgba(0, 0, 0, .4), 0 8px 24px -10px rgba(0, 0, 0, .55);
+  --shadow-float: 0 14px 36px -10px rgba(0, 0, 0, .6);
+  --inset-press: inset 0 1.5px 3px rgba(0, 0, 0, .45);
+
+  --nav-bg: #201F2C;
+  --nav-border: #38364E;
+  --nav-pill-bg: #3B3757;
+  --nav-pill-shadow: 0 2px 10px rgba(0, 0, 0, .45);
+  --nav-halo: rgba(195, 189, 255, .4);
+  --nav-shadow: 0 12px 32px -8px rgba(0, 0, 0, .55);
+  --nav-shadow-lifted: 0 20px 44px -10px rgba(0, 0, 0, .65);
+  --nav-text: #C9C4DA;
+  --nav-text-dim: #6F688C;
+  --nav-text-active: #C3BDFF;
+
+  --wall-a: #7B5FD0;
+  --wall-b: #5C6FD8;
+  --wall-c: #D85C9E;
+  --wall-opacity: .4;
+
+  --rate-60: #3ED368;
+  --rate-90: #6DD0FF;
+  --rate-120: #FFC933;
+  --rate-144: #FF86BE;
+  --rate-auto: var(--text-2);
+}
+
+/* ── MD4 深色 · 跟随系统（auto 模式）─────────────────────────────
+   系统深色且未显式锁定浅色时启用；值与上方
+   html[data-theme-id="md4"][data-theme="dark"] 块保持同步，改值时两处一起改。
+   tabs.js 初始化总会写 data-theme-id="md4"（DEFAULT_THEME_ID 恒真值），
+   故常态命中 [data-theme-id="md4"] 分支；html:not([data-theme-id]) 分支
+   覆盖 JS 生效前的首帧（此时仅 :root 的 md4 浅色默认值在起作用）。 */
+@media (prefers-color-scheme: dark) {
+  html[data-theme-id="md4"]:not([data-theme="light"]),
+  html:not([data-theme-id]):not([data-theme="light"]) {
+    color-scheme: dark;
+
+    --bg: #14131B;
+    --surface: #1E1D27;
+    --surface-2: #252434;
+    --surface-3: #2C2A3E;
+    --text: #E6E1F5;
+    --text-2: #C9C4DA;
+    --muted: #9A93B4;
+
+    --accent: #C3BDFF;
+    --accent-2: #E1B9FF;
+    --accent-contrast: #241B4D;
+    --accent-soft: #2E2A4A;
+    --ok: #7BD88F;
+    --warn: #FFD66E;
+    --bad: #FFB4AB;
+
+    --border: #38364E;
+    --border-subtle: #2B2940;
+
+    --shadow-card: 0 1px 2px rgba(0, 0, 0, .4), 0 8px 24px -10px rgba(0, 0, 0, .55);
+    --shadow-float: 0 14px 36px -10px rgba(0, 0, 0, .6);
+    --inset-press: inset 0 1.5px 3px rgba(0, 0, 0, .45);
+
+    --nav-bg: #201F2C;
+    --nav-border: #38364E;
+    --nav-pill-bg: #3B3757;
+    --nav-pill-shadow: 0 2px 10px rgba(0, 0, 0, .45);
+    --nav-halo: rgba(195, 189, 255, .4);
+    --nav-shadow: 0 12px 32px -8px rgba(0, 0, 0, .55);
+    --nav-shadow-lifted: 0 20px 44px -10px rgba(0, 0, 0, .65);
+    --nav-text: #C9C4DA;
+    --nav-text-dim: #6F688C;
+    --nav-text-active: #C3BDFF;
+
+    --wall-a: #7B5FD0;
+    --wall-b: #5C6FD8;
+    --wall-c: #D85C9E;
+    --wall-opacity: .4;
+
+    --rate-60: #3ED368;
+    --rate-90: #6DD0FF;
+    --rate-120: #FFC933;
+    --rate-144: #FF86BE;
+    --rate-auto: var(--text-2);
+  }
+}
+
+/* ============================================================================
+   主题 2 · 液态玻璃
+   通透玻璃 + 壁纸氛围；SF 系字体；唯一开启 backdrop-filter 的主题
+   ============================================================================ */
+html[data-theme-id="glass"] {
+  --font: "SF Pro Text", "SF Pro Display", -apple-system, BlinkMacSystemFont, "PingFang SC", "HarmonyOS Sans SC", "Noto Sans SC", sans-serif;
+  --r-card: 26px;
+  --r-chip: 14px;
+  --r-dock: 28px;
+  --glass-blur: blur(26px) saturate(1.6);  /* 底栏与玻璃卡的 backdrop-filter */
+
+  /* 半透明表面：背景模糊降级见文末 @supports 块 */
+  --bg: #EAF1F8;
+  --surface: rgba(255, 255, 255, .58);
+  --surface-2: rgba(255, 255, 255, .42);
+  --surface-3: rgba(255, 255, 255, .30);
+  --text: #122033;
+  --text-2: #41516A;
+  --muted: #546B89;
+
+  --accent: #006EE6;
+  --accent-2: #0B5FBF;
+  --accent-contrast: #FFFFFF;
+  --accent-soft: rgba(10, 132, 255, .14);
+  --ok: #0E6F2E;
+  --warn: #9A5C00;
+  --bad: #C22E2C;
+
+  --border: rgba(255, 255, 255, .65);
+  --border-subtle: rgba(255, 255, 255, .35);
+
+  /* 阴影轻而大 */
+  --shadow-card: 0 1px 2px rgba(16, 32, 64, .06), 0 12px 32px -12px rgba(16, 32, 64, .18);
+  --shadow-float: 0 18px 44px -12px rgba(16, 32, 64, .25);
+  --inset-press: inset 0 1.5px 4px rgba(16, 32, 64, .1);
+
+  --nav-bg: rgba(255, 255, 255, .55);
+  --nav-border: rgba(255, 255, 255, .7);
+  --nav-pill-bg: rgba(255, 255, 255, .7);
+  --nav-pill-shadow: 0 2px 12px rgba(16, 32, 64, .14);
+  --nav-halo: rgba(10, 132, 255, .4);
+  --nav-shadow: 0 12px 32px -8px rgba(16, 32, 64, .22);
+  --nav-shadow-lifted: 0 20px 44px -10px rgba(16, 32, 64, .3);
+  --nav-text: #41516A;
+  --nav-text-dim: #94A7C2;
+  --nav-text-active: #006EE6;
+
+  --wall-a: #3B82F6;
+  --wall-b: #22D3EE;
+  --wall-c: #8B5CF6;
+  --wall-opacity: 1;
+
+  --rate-auto: var(--text-2);
+}
+
+/* ── 液态玻璃 深色：nav 底 rgba(16,22,36,.55)，壁纸更饱和 ── */
+html[data-theme-id="glass"][data-theme="dark"] {
+  --bg: #0B1220;
+  --surface: rgba(28, 38, 56, .72);
+  --surface-2: rgba(44, 56, 78, .6);
+  --surface-3: rgba(60, 74, 100, .55);
+  --text: #E8F0FA;
+  --text-2: #A8B7CD;
+  --muted: #6E82A0;
+
+  --accent: #409CFF;
+  --accent-2: #64D2FF;
+  --accent-contrast: #002A4D;
+  --accent-soft: rgba(64, 156, 255, .16);
+  --ok: #4CD964;
+  --warn: #FFB340;
+  --bad: #FF6961;
+
+  --border: rgba(255, 255, 255, .14);
+  --border-subtle: rgba(255, 255, 255, .08);
+
+  --shadow-card: 0 1px 2px rgba(0, 0, 0, .4), 0 12px 32px -12px rgba(0, 0, 0, .55);
+  --shadow-float: 0 18px 44px -12px rgba(0, 0, 0, .6);
+  --inset-press: inset 0 1.5px 4px rgba(0, 0, 0, .45);
+
+  --nav-bg: rgba(16, 22, 36, .55);
+  --nav-border: rgba(255, 255, 255, .12);
+  --nav-pill-bg: rgba(64, 156, 255, .22);
+  --nav-pill-shadow: 0 2px 12px rgba(0, 0, 0, .4);
+  --nav-halo: rgba(64, 156, 255, .45);
+  --nav-shadow: 0 12px 32px -8px rgba(0, 0, 0, .55);
+  --nav-shadow-lifted: 0 20px 44px -10px rgba(0, 0, 0, .65);
+  --nav-text: #A8B7CD;
+  --nav-text-dim: #56657E;
+  --nav-text-active: #64D2FF;
+
+  --wall-a: #2563EB;
+  --wall-b: #06B6D4;
+  --wall-c: #8B5CF6;
+  --wall-opacity: .9;
+
+  --rate-60: #3ED368;
+  --rate-90: #6DD0FF;
+  --rate-120: #FFC933;
+  --rate-144: #FF86BE;
+  --rate-auto: var(--text-2);
+}
+
+/* ── 液态玻璃 深色 · 跟随系统（auto 模式）────────────────────────
+   值与上方 html[data-theme-id="glass"][data-theme="dark"] 块保持同步，
+   改值时两处一起改。 */
+@media (prefers-color-scheme: dark) {
+  html[data-theme-id="glass"]:not([data-theme="light"]) {
+    color-scheme: dark;
+
+    --bg: #0B1220;
+    --surface: rgba(28, 38, 56, .72);
+    --surface-2: rgba(44, 56, 78, .6);
+    --surface-3: rgba(60, 74, 100, .55);
+    --text: #E8F0FA;
+    --text-2: #A8B7CD;
+    --muted: #6E82A0;
+
+    --accent: #409CFF;
+    --accent-2: #64D2FF;
+    --accent-contrast: #002A4D;
+    --accent-soft: rgba(64, 156, 255, .16);
+    --ok: #4CD964;
+    --warn: #FFB340;
+    --bad: #FF6961;
+
+    --border: rgba(255, 255, 255, .14);
+    --border-subtle: rgba(255, 255, 255, .08);
+
+    --shadow-card: 0 1px 2px rgba(0, 0, 0, .4), 0 12px 32px -12px rgba(0, 0, 0, .55);
+    --shadow-float: 0 18px 44px -12px rgba(0, 0, 0, .6);
+    --inset-press: inset 0 1.5px 4px rgba(0, 0, 0, .45);
+
+    --nav-bg: rgba(16, 22, 36, .55);
+    --nav-border: rgba(255, 255, 255, .12);
+    --nav-pill-bg: rgba(64, 156, 255, .22);
+    --nav-pill-shadow: 0 2px 12px rgba(0, 0, 0, .4);
+    --nav-halo: rgba(64, 156, 255, .45);
+    --nav-shadow: 0 12px 32px -8px rgba(0, 0, 0, .55);
+    --nav-shadow-lifted: 0 20px 44px -10px rgba(0, 0, 0, .65);
+    --nav-text: #A8B7CD;
+    --nav-text-dim: #56657E;
+    --nav-text-active: #64D2FF;
+
+    --wall-a: #2563EB;
+    --wall-b: #06B6D4;
+    --wall-c: #8B5CF6;
+    --wall-opacity: .9;
+
+    --rate-60: #3ED368;
+    --rate-90: #6DD0FF;
+    --rate-120: #FFC933;
+    --rate-144: #FF86BE;
+    --rate-auto: var(--text-2);
+  }
+}
+
+/* ============================================================================
+   主题 3 · Material 3
+   中性克制、低阴影、克制的青色强调；Roboto 系字体
+   ============================================================================ */
+html[data-theme-id="m3"] {
+  --font: "Roboto Flex", "Roboto", "Noto Sans SC", system-ui, "PingFang SC", sans-serif;
+  --r-card: 20px;
+  --r-chip: 8px;
+  --r-dock: 20px;
+  --glass-blur: none;
+
+  --bg: #F7FAF8;
+  --surface: #FFFFFF;
+  --surface-2: #EEF3F0;
+  --surface-3: #E2EAE6;
+  --text: #191C1A;
+  --text-2: #444846;
+  --muted: #636B67;
+
+  --accent: #00696B;
+  --accent-2: #4A6363;
+  --accent-contrast: #FFFFFF;
+  --accent-soft: #D5EDEA;
+  --ok: #146C2E;
+  --warn: #7D5700;
+  --bad: #B3261E;
+
+  --border: #DDE4E0;
+  --border-subtle: #E7EDEA;
+
+  /* 阴影极轻 */
+  --shadow-card: 0 1px 3px rgba(0, 0, 0, .07);
+  --shadow-float: 0 8px 24px -8px rgba(0, 0, 0, .14);
+  --inset-press: inset 0 1px 2px rgba(0, 0, 0, .08);
+
+  /* nav 几乎不透明（92%）；降级实色见文末 @supports 块 */
+  --nav-bg: rgba(255, 255, 255, .92);
+  --nav-border: #DDE4E0;
+  --nav-pill-bg: #E1F2F0;
+  --nav-pill-shadow: 0 1px 3px rgba(0, 0, 0, .08);
+  --nav-halo: rgba(0, 105, 107, .25);
+  --nav-shadow: 0 4px 16px -6px rgba(0, 0, 0, .14);
+  --nav-shadow-lifted: 0 12px 28px -8px rgba(0, 0, 0, .2);
+  --nav-text: #444846;
+  --nav-text-dim: #9AA49E;
+  --nav-text-active: #00696B;
+
+  --wall-a: #C9E8E2;
+  --wall-b: #CBE3F0;
+  --wall-c: #E3E9D8;
+  --wall-opacity: .35;
+
+  --rate-auto: var(--text-2);
+}
+
+/* ── Material 3 深色：nav 底 rgba(26,31,28,.92) ── */
+html[data-theme-id="m3"][data-theme="dark"] {
+  --bg: #101412;
+  --surface: #1A1F1C;
+  --surface-2: #202824;
+  --surface-3: #28302B;
+  --text: #E2E6E3;
+  --text-2: #B4BDB7;
+  --muted: #8A948E;
+
+  --accent: #57D3C9;
+  --accent-2: #79D6CC;
+  --accent-contrast: #00373A;
+  --accent-soft: #1E3532;
+  --ok: #7BD88F;
+  --warn: #FFD66E;
+  --bad: #FFB4AB;
+
+  --border: #3A433E;
+  --border-subtle: #2A322D;
+
+  --shadow-card: 0 1px 3px rgba(0, 0, 0, .5);
+  --shadow-float: 0 8px 24px -8px rgba(0, 0, 0, .6);
+  --inset-press: inset 0 1px 2px rgba(0, 0, 0, .5);
+
+  --nav-bg: rgba(26, 31, 28, .92);
+  --nav-border: #3A433E;
+  --nav-pill-bg: #1E3532;
+  --nav-pill-shadow: 0 1px 3px rgba(0, 0, 0, .5);
+  --nav-halo: rgba(87, 211, 201, .3);
+  --nav-shadow: 0 4px 16px -6px rgba(0, 0, 0, .5);
+  --nav-shadow-lifted: 0 12px 28px -8px rgba(0, 0, 0, .6);
+  --nav-text: #B4BDB7;
+  --nav-text-dim: #5F6963;
+  --nav-text-active: #57D3C9;
+
+  --wall-a: #2E5A54;
+  --wall-b: #2E4E60;
+  --wall-c: #4A5240;
+  --wall-opacity: .3;
+
+  --rate-60: #3ED368;
+  --rate-90: #6DD0FF;
+  --rate-120: #FFC933;
+  --rate-144: #FF86BE;
+  --rate-auto: var(--text-2);
+}
+
+/* ── Material 3 深色 · 跟随系统（auto 模式）──────────────────────
+   值与上方 html[data-theme-id="m3"][data-theme="dark"] 块保持同步，
+   改值时两处一起改。 */
+@media (prefers-color-scheme: dark) {
+  html[data-theme-id="m3"]:not([data-theme="light"]) {
+    color-scheme: dark;
+
+    --bg: #101412;
+    --surface: #1A1F1C;
+    --surface-2: #202824;
+    --surface-3: #28302B;
+    --text: #E2E6E3;
+    --text-2: #B4BDB7;
+    --muted: #8A948E;
+
+    --accent: #57D3C9;
+    --accent-2: #79D6CC;
+    --accent-contrast: #00373A;
+    --accent-soft: #1E3532;
+    --ok: #7BD88F;
+    --warn: #FFD66E;
+    --bad: #FFB4AB;
+
+    --border: #3A433E;
+    --border-subtle: #2A322D;
+
+    --shadow-card: 0 1px 3px rgba(0, 0, 0, .5);
+    --shadow-float: 0 8px 24px -8px rgba(0, 0, 0, .6);
+    --inset-press: inset 0 1px 2px rgba(0, 0, 0, .5);
+
+    --nav-bg: rgba(26, 31, 28, .92);
+    --nav-border: #3A433E;
+    --nav-pill-bg: #1E3532;
+    --nav-pill-shadow: 0 1px 3px rgba(0, 0, 0, .5);
+    --nav-halo: rgba(87, 211, 201, .3);
+    --nav-shadow: 0 4px 16px -6px rgba(0, 0, 0, .5);
+    --nav-shadow-lifted: 0 12px 28px -8px rgba(0, 0, 0, .6);
+    --nav-text: #B4BDB7;
+    --nav-text-dim: #5F6963;
+    --nav-text-active: #57D3C9;
+
+    --wall-a: #2E5A54;
+    --wall-b: #2E4E60;
+    --wall-c: #4A5240;
+    --wall-opacity: .3;
+
+    --rate-60: #3ED368;
+    --rate-90: #6DD0FF;
+    --rate-120: #FFC933;
+    --rate-144: #FF86BE;
+    --rate-auto: var(--text-2);
+  }
+}
+
+/* ============================================================================
+   主题 4 · Miuix
+   大圆角、高对比、橙色实心强调、几乎无阴影靠边框；MiSans 系字体
+   注意：nav pill 背景透明，dock.css 会画实心强调圈
+   ============================================================================ */
+html[data-theme-id="miuix"] {
+  --font: "MiSans", "MiSans VF", "HarmonyOS Sans SC", "Noto Sans SC", system-ui, "PingFang SC", sans-serif;
+  --r-card: 30px;
+  --r-chip: 18px;
+  --r-dock: 26px;
+  --glass-blur: none;
+
+  --bg: #F7F8FA;
+  --surface: #FFFFFF;
+  --surface-2: #F2F3F5;
+  --surface-3: #E8EAEE;
+  --text: #1A1A1A;
+  --text-2: #3D3D3D;
+  --muted: #6C717B;
+
+  --accent: #C2410C;
+  --accent-2: #B3470E;
+  --accent-contrast: #FFFFFF;
+  --accent-soft: #FFEDE2;
+  --ok: #0E7A2E;
+  --warn: #9A5300;
+  --bad: #C03333;
+
+  --border: #E5E6EB;
+  --border-subtle: #ECEDF1;
+
+  /* 阴影≈无，靠边框分层 */
+  --shadow-card: 0 1px 2px rgba(0, 0, 0, .04);
+  --shadow-float: 0 6px 20px rgba(0, 0, 0, .08);
+  --inset-press: inset 0 1px 2px rgba(0, 0, 0, .06);
+
+  --nav-bg: #FFFFFF;
+  --nav-border: #E5E6EB;
+  --nav-pill-bg: transparent;
+  --nav-pill-shadow: none;
+  --nav-halo: rgba(255, 103, 0, .4);
+  --nav-shadow: 0 4px 16px rgba(0, 0, 0, .08);
+  --nav-shadow-lifted: 0 12px 28px rgba(0, 0, 0, .12);
+  --nav-text: #575B66;
+  --nav-text-dim: #7B8089;
+  --nav-text-active: #C2410C;
+
+  --wall-a: #FFD9B8;
+  --wall-b: #FFE3C2;
+  --wall-c: #FFC8B8;
+  --wall-opacity: .5;
+
+  --rate-auto: var(--text-2);
+}
+
+/* ── Miuix 深色：nav 底 #171717 ── */
+html[data-theme-id="miuix"][data-theme="dark"] {
+  --bg: #0D0D0D;
+  --surface: #171717;
+  --surface-2: #1F1F1F;
+  --surface-3: #262626;
+  --text: #F2F2F2;
+  --text-2: #C7C7CC;
+  --muted: #8E8E93;
+
+  --accent: #FF7A00;
+  --accent-2: #FFA733;
+  --accent-contrast: #241100;
+  --accent-soft: #2E1F12;
+  --ok: #4CD964;
+  --warn: #FFA026;
+  --bad: #FF5454;
+
+  --border: #2A2A2A;
+  --border-subtle: #222222;
+
+  --shadow-card: 0 1px 2px rgba(0, 0, 0, .5);
+  --shadow-float: 0 6px 20px rgba(0, 0, 0, .6);
+  --inset-press: inset 0 1px 2px rgba(0, 0, 0, .5);
+
+  --nav-bg: #171717;
+  --nav-border: #2A2A2A;
+  --nav-pill-bg: transparent;
+  --nav-pill-shadow: none;
+  --nav-halo: rgba(255, 122, 0, .45);
+  --nav-shadow: 0 4px 16px rgba(0, 0, 0, .5);
+  --nav-shadow-lifted: 0 12px 28px rgba(0, 0, 0, .6);
+  --nav-text: #C7C7CC;
+  --nav-text-dim: #7A7A80;
+  --nav-text-active: #FF7A00;
+
+  --wall-a: #7A4A2E;
+  --wall-b: #8A6B3A;
+  --wall-c: #7A4638;
+  --wall-opacity: .35;
+
+  --rate-60: #3ED368;
+  --rate-90: #6DD0FF;
+  --rate-120: #FFC933;
+  --rate-144: #FF86BE;
+  --rate-auto: var(--text-2);
+}
+
+/* ── Miuix 深色 · 跟随系统（auto 模式）───────────────────────────
+   值与上方 html[data-theme-id="miuix"][data-theme="dark"] 块保持同步，
+   改值时两处一起改。 */
+@media (prefers-color-scheme: dark) {
+  html[data-theme-id="miuix"]:not([data-theme="light"]) {
+    color-scheme: dark;
+
+    --bg: #0D0D0D;
+    --surface: #171717;
+    --surface-2: #1F1F1F;
+    --surface-3: #262626;
+    --text: #F2F2F2;
+    --text-2: #C7C7CC;
+    --muted: #8E8E93;
+
+    --accent: #FF7A00;
+    --accent-2: #FFA733;
+    --accent-contrast: #241100;
+    --accent-soft: #2E1F12;
+    --ok: #4CD964;
+    --warn: #FFA026;
+    --bad: #FF5454;
+
+    --border: #2A2A2A;
+    --border-subtle: #222222;
+
+    --shadow-card: 0 1px 2px rgba(0, 0, 0, .5);
+    --shadow-float: 0 6px 20px rgba(0, 0, 0, .6);
+    --inset-press: inset 0 1px 2px rgba(0, 0, 0, .5);
+
+    --nav-bg: #171717;
+    --nav-border: #2A2A2A;
+    --nav-pill-bg: transparent;
+    --nav-pill-shadow: none;
+    --nav-halo: rgba(255, 122, 0, .45);
+    --nav-shadow: 0 4px 16px rgba(0, 0, 0, .5);
+    --nav-shadow-lifted: 0 12px 28px rgba(0, 0, 0, .6);
+    --nav-text: #C7C7CC;
+    --nav-text-dim: #7A7A80;
+    --nav-text-active: #FF7A00;
+
+    --wall-a: #7A4A2E;
+    --wall-b: #8A6B3A;
+    --wall-c: #7A4638;
+    --wall-opacity: .35;
+
+    --rate-60: #3ED368;
+    --rate-90: #6DD0FF;
+    --rate-120: #FFC933;
+    --rate-144: #FF86BE;
+    --rate-auto: var(--text-2);
+  }
+}
+
+/* ============================================================================
+   主题 5 · Soft UI
+   新拟态：表面与背景同色，靠柔光双阴影与内凹表达；圆体字栈
+   ============================================================================ */
+html[data-theme-id="soft"] {
+  --font: "ui-rounded", "SF Pro Rounded", "MiSans", "Noto Sans SC", system-ui, sans-serif;
+  --r-card: 34px;
+  --r-chip: 17px;
+  --r-dock: 30px;
+  --glass-blur: none;
+
+  --bg: #E4E9F0;
+  --surface: #E4E9F0;       /* 与背景同色，靠阴影浮起 */
+  --surface-2: #E4E9F0;
+  --surface-3: #D8DEE9;     /* 下凹槽 */
+  --text: #4A5568;
+  --text-2: #546178;
+  --muted: #56677E;
+
+  --accent: #5B48D6;
+  --accent-2: #4C3BBF;
+  --accent-contrast: #FFFFFF;
+  --accent-soft: #E8E5F7;
+  --ok: #0E6F2E;
+  --warn: #8F5C00;
+  --bad: #C22E2C;
+
+  --border: rgba(255, 255, 255, .8);
+  --border-subtle: rgba(163, 177, 198, .35);
+
+  /* 新拟态双阴影（左上柔光 / 右下暗影） */
+  --shadow-card: 9px 9px 18px rgba(163, 177, 198, .55), -9px -9px 18px rgba(255, 255, 255, .85);
+  --shadow-float: 12px 12px 26px rgba(163, 177, 198, .6), -12px -12px 26px rgba(255, 255, 255, .9);
+  --inset-press: inset 4px 4px 9px rgba(163, 177, 198, .55), inset -4px -4px 9px rgba(255, 255, 255, .85);
+
+  --nav-bg: #E4E9F0;
+  --nav-border: rgba(255, 255, 255, .8);
+  --nav-pill-bg: #DCE1EA;
+  --nav-pill-shadow: var(--inset-press);   /* pill 用内凹阴影 */
+  --nav-halo: rgba(108, 92, 231, .3);
+  --nav-shadow: 8px 8px 20px rgba(163, 177, 198, .5), -8px -8px 20px rgba(255, 255, 255, .8);
+  --nav-shadow-lifted: 12px 12px 28px rgba(163, 177, 198, .6), -12px -12px 28px rgba(255, 255, 255, .9);
+  --nav-text: #546178;
+  --nav-text-dim: #6E7B92;
+  --nav-text-active: #5B48D6;
+
+  --wall-a: #C7CBD9;
+  --wall-b: #D6D3E8;
+  --wall-c: #C9D2E4;
+  --wall-opacity: .15;
+
+  --rate-auto: var(--text-2);
+}
+
+/* ── Soft UI 深色：nav 底 #23262E ── */
+html[data-theme-id="soft"][data-theme="dark"] {
+  --bg: #23262E;
+  --surface: #23262E;
+  --surface-2: #23262E;
+  --surface-3: #1C1F26;
+  --text: #DDE3EE;
+  --text-2: #B6BECF;
+  --muted: #7E8798;
+
+  --accent: #A29BFE;
+  --accent-2: #C4BCFF;
+  --accent-contrast: #1E1C38;
+  --accent-soft: #2C2E45;
+  --ok: #4ADE80;
+  --warn: #F7B84B;
+  --bad: #F87171;
+
+  --border: rgba(255, 255, 255, .10);
+  --border-subtle: rgba(255, 255, 255, .06);
+
+  --shadow-card: 9px 9px 18px rgba(0, 0, 0, .55), -9px -9px 18px rgba(255, 255, 255, .10);
+  --shadow-float: 12px 12px 26px rgba(0, 0, 0, .6), -12px -12px 26px rgba(255, 255, 255, .12);
+  --inset-press: inset 4px 4px 9px rgba(0, 0, 0, .5), inset -4px -4px 9px rgba(255, 255, 255, .10);
+
+  --nav-bg: #23262E;
+  --nav-border: rgba(255, 255, 255, .06);
+  --nav-pill-bg: #1C1F26;
+  --nav-pill-shadow: var(--inset-press);
+  --nav-halo: rgba(162, 155, 254, .35);
+  --nav-shadow: 8px 8px 20px rgba(0, 0, 0, .5), -8px -8px 20px rgba(255, 255, 255, .10);
+  --nav-shadow-lifted: 12px 12px 28px rgba(0, 0, 0, .6), -12px -12px 28px rgba(255, 255, 255, .12);
+  --nav-text: #B6BECF;
+  --nav-text-dim: #6A7286;
+  --nav-text-active: #A29BFE;
+
+  --wall-a: #4A4E63;
+  --wall-b: #555071;
+  --wall-c: #4C5568;
+  --wall-opacity: .2;
+
+  --rate-60: #3ED368;
+  --rate-90: #6DD0FF;
+  --rate-120: #FFC933;
+  --rate-144: #FF7DB3; /* 144Hz 粉提亮 ≈8%，深底保持色相 */
+  --rate-auto: var(--text-2);
+}
+
+/* ── Soft UI 深色 · 跟随系统（auto 模式）─────────────────────────
+   值与上方 html[data-theme-id="soft"][data-theme="dark"] 块保持同步，
+   改值时两处一起改。 */
+@media (prefers-color-scheme: dark) {
+  html[data-theme-id="soft"]:not([data-theme="light"]) {
+    color-scheme: dark;
+
+    --bg: #23262E;
+    --surface: #23262E;
+    --surface-2: #23262E;
+    --surface-3: #1C1F26;
+    --text: #DDE3EE;
+    --text-2: #B6BECF;
+    --muted: #7E8798;
+
+    --accent: #A29BFE;
+    --accent-2: #C4BCFF;
+    --accent-contrast: #1E1C38;
+    --accent-soft: #2C2E45;
+    --ok: #4ADE80;
+    --warn: #F7B84B;
+    --bad: #F87171;
+
+    --border: rgba(255, 255, 255, .10);
+    --border-subtle: rgba(255, 255, 255, .06);
+
+    --shadow-card: 9px 9px 18px rgba(0, 0, 0, .55), -9px -9px 18px rgba(255, 255, 255, .10);
+    --shadow-float: 12px 12px 26px rgba(0, 0, 0, .6), -12px -12px 26px rgba(255, 255, 255, .12);
+    --inset-press: inset 4px 4px 9px rgba(0, 0, 0, .5), inset -4px -4px 9px rgba(255, 255, 255, .10);
+
+    --nav-bg: #23262E;
+    --nav-border: rgba(255, 255, 255, .06);
+    --nav-pill-bg: #1C1F26;
+    --nav-pill-shadow: var(--inset-press);
+    --nav-halo: rgba(162, 155, 254, .35);
+    --nav-shadow: 8px 8px 20px rgba(0, 0, 0, .5), -8px -8px 20px rgba(255, 255, 255, .10);
+    --nav-shadow-lifted: 12px 12px 28px rgba(0, 0, 0, .6), -12px -12px 28px rgba(255, 255, 255, .12);
+    --nav-text: #B6BECF;
+    --nav-text-dim: #6A7286;
+    --nav-text-active: #A29BFE;
+
+    --wall-a: #4A4E63;
+    --wall-b: #555071;
+    --wall-c: #4C5568;
+    --wall-opacity: .2;
+
+    --rate-60: #3ED368;
+    --rate-90: #6DD0FF;
+    --rate-120: #FFC933;
+    --rate-144: #FF7DB3; /* 144Hz 粉提亮 ≈8%，深底保持色相 */
+    --rate-auto: var(--text-2);
+  }
+}
+
+/* ============================================================================
+   背景模糊降级
+   不支持 backdrop-filter 的环境（或 --glass-blur 值为 none 的浏览器实现
+   忽略 backdrop-filter:none 也安全），把半透明表面换成实色 fallback：
+   · 液态玻璃：surface 系列 + nav 底/pill 全量实色化
+   · Material 3：nav 底 92% 半透明 → 实色
+   ============================================================================ */
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  html[data-theme-id="glass"] {
+    --surface: #F2F6FC;
+    --surface-2: #E8EEF7;
+    --surface-3: #DFE7F1;
+    --nav-bg: #F4F8FE;
+    --nav-pill-bg: #FFFFFF;
+    --border: rgba(210, 222, 238, .9);
+    --border-subtle: rgba(210, 222, 238, .55);
+  }
+  html[data-theme-id="glass"][data-theme="dark"] {
+    --surface: #131B29;
+    --surface-2: #1B2637;
+    --surface-3: #223046;
+    --nav-bg: #16202F;
+    --nav-pill-bg: #223450;
+    --border: rgba(255, 255, 255, .14);
+    --border-subtle: rgba(255, 255, 255, .08);
+  }
+  html[data-theme-id="m3"] { --nav-bg: #FDFEFE; }
+  html[data-theme-id="m3"][data-theme="dark"] { --nav-bg: #181D1A; }
+}
+
+/* ============================================================================
+   减少动态效果：把滚动与所有动画/过渡压到最短
+   ============================================================================ */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    scroll-behavior: auto !important;
+    animation-duration: .01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: .01ms !important;
+  }
+}

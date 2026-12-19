@@ -1,0 +1,215 @@
+/* SPDX-License-Identifier: GPL-2.0-only */
+/* ============================================================
+ * status.css —— 状态页（#pane-status）专属样式
+ *
+ * 依赖：
+ *   themes.css —— 全部 CSS 变量（--ok / --warn / --bad / --surface-2 …）
+ *   base.css   —— 基础类（.stat-card / .about-sec / .tele-grid /
+ *                 .tele-cell / .tele-label / .tele-val / .tele-note /
+ *                 .about-grid / .about-wide / .about-val / .spinner）
+ * 本文件只写状态页特有组件，不重复定义 base.css 已实现的基础类；
+ * 必要的页面级微调使用低特异性补充规则并注释原因。
+ *
+ * 契约（tabs.js 运行时操作）：
+ *   .verdict-banner[data-tone="ok|warn|bad|wait"]
+ *   .layer-state[data-state="ok|warn|bad|wait"]
+ * ============================================================ */
+
+/* ---------- 1. 判定横幅 ---------- */
+/* 横幅本体：中性默认态，tone 由 tabs.js 切换 */
+.verdict-banner {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  /* 覆盖 base.css .stat-card 的 16px 内边距：横幅更紧凑，且与圆形徽标居中 */
+  padding: 13px 15px;
+  background: var(--surface-2);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--r-card);
+  box-shadow: var(--shadow-card);
+  margin-bottom: 12px;
+  transition: border-color var(--dur) var(--ease-out),
+              background var(--dur) var(--ease-out);
+}
+
+/* 判定圆标：tabs.js 按 tone 注入对勾/叹号 svg 或 wait 态 spinner */
+.verdict-mark {
+  width: 38px;
+  height: 38px;
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 50%;
+  background: var(--surface);
+  border: 1px solid var(--border-subtle);
+  color: var(--muted);
+  transition: color var(--dur) var(--ease-out);
+}
+.verdict-mark svg {
+  width: 20px;
+  height: 20px;
+  flex: none;
+}
+/* wait 态 spinner：放大到与静态图标一致（base.css 默认 16px 供列表占位用），
+   并收成中性灰，避免在未判定阶段抢 accent 色 */
+.verdict-mark .spinner {
+  width: 20px;
+  height: 20px;
+  flex: 0 0 20px;
+}
+.verdict-banner[data-tone="wait"] .verdict-mark .spinner {
+  border-color: var(--border-subtle);
+  border-top-color: var(--muted);
+}
+
+.verdict-copy {
+  flex: 1;
+  min-width: 0;
+}
+.verdict-copy strong {
+  display: block;
+  font-size: 14.5px;
+  color: var(--text);
+}
+.verdict-copy span {
+  display: block;
+  font-size: 12px;
+  color: var(--muted);
+  margin-top: 2px;
+}
+
+/* tone 覆盖：边框 + 左侧 3px 强调 + 浅色底。
+   背景第一行是透明 rgba 回退（旧 WebView），第二行 color-mix 混入
+   surface-2，保证深色模式下色相不浑浊、文字可读。 */
+.verdict-banner[data-tone="ok"] {
+  border-color: var(--ok);
+  border-left: 3px solid var(--ok);
+  background: rgba(52, 199, 89, .09);
+  background: color-mix(in srgb, var(--ok) 9%, var(--surface-2));
+}
+.verdict-banner[data-tone="ok"] .verdict-mark {
+  color: var(--ok);
+  border-color: color-mix(in srgb, var(--ok) 35%, var(--border-subtle));
+}
+.verdict-banner[data-tone="ok"] .verdict-mark svg { color: var(--ok); }
+
+.verdict-banner[data-tone="warn"] {
+  border-color: var(--warn);
+  border-left: 3px solid var(--warn);
+  background: rgba(255, 159, 10, .09);
+  background: color-mix(in srgb, var(--warn) 9%, var(--surface-2));
+}
+.verdict-banner[data-tone="warn"] .verdict-mark {
+  color: var(--warn);
+  border-color: color-mix(in srgb, var(--warn) 35%, var(--border-subtle));
+}
+.verdict-banner[data-tone="warn"] .verdict-mark svg { color: var(--warn); }
+
+.verdict-banner[data-tone="bad"] {
+  border-color: var(--bad);
+  border-left: 3px solid var(--bad);
+  background: rgba(255, 69, 58, .09);
+  background: color-mix(in srgb, var(--bad) 9%, var(--surface-2));
+}
+.verdict-banner[data-tone="bad"] .verdict-mark {
+  color: var(--bad);
+  border-color: color-mix(in srgb, var(--bad) 35%, var(--border-subtle));
+}
+.verdict-banner[data-tone="bad"] .verdict-mark svg { color: var(--bad); }
+
+/* wait 保持中性默认态，仅圆标内 spinner 收灰（见上） */
+/* 有色态左边框 3px 比默认 1px 多 2px，内边距左收 2px 让正文与圆标位置不跳 */
+.verdict-banner[data-tone="ok"],
+.verdict-banner[data-tone="warn"],
+.verdict-banner[data-tone="bad"] {
+  padding-left: 13px;
+}
+
+/* ---------- 2. 刷新率四层列表 ---------- */
+/* .layer-list 只是无样式容器，此处不写规则，避免与 base 的卡片规则冲突。 */
+.layer-row {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  padding: 12px 0;
+  border-top: 1px solid var(--border-subtle);
+}
+.layer-row:first-child {
+  border-top: 0;
+  /* 首行与上方 .about-sec 标题衔接更紧凑 */
+  padding-top: 4px;
+}
+
+/* 序号圆标 */
+.layer-index {
+  width: 26px;
+  height: 26px;
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 50%;
+  background: var(--surface-3);
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.layer-copy {
+  flex: 1;
+  min-width: 0;
+}
+.layer-copy strong {
+  display: block;
+  font-size: 13.5px;
+  color: var(--text);
+}
+.layer-copy span {
+  display: block;
+  font-size: 11.5px;
+  color: var(--muted);
+  margin-top: 2px;
+  /* 长说明文字在小屏下省略而非挤压 chip */
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* 层状态 chip：默认中性灰（wait），tabs.js 写入「就绪/未过/…」文字 */
+.layer-state {
+  flex: none;
+  padding: 4px 11px;
+  border-radius: 999px;
+  font-size: 11.5px;
+  font-weight: 700;
+  background: var(--surface-3);
+  color: var(--muted);
+  transition: background var(--dur) var(--ease-out),
+              color var(--dur) var(--ease-out);
+}
+/* 背景第一行 rgba 回退，第二行 color-mix 混入 surface-3 保证深浅色可读 */
+.layer-state[data-state="ok"] {
+  background: rgba(52, 199, 89, .12);
+  background: color-mix(in srgb, var(--ok) 12%, var(--surface-3));
+  color: var(--ok);
+}
+.layer-state[data-state="warn"] {
+  background: rgba(255, 159, 10, .12);
+  background: color-mix(in srgb, var(--warn) 12%, var(--surface-3));
+  color: var(--warn);
+}
+.layer-state[data-state="bad"] {
+  background: rgba(255, 69, 58, .12);
+  background: color-mix(in srgb, var(--bad) 12%, var(--surface-3));
+  color: var(--bad);
+}
+/* [data-state="wait"] 保持默认灰，不额外定义 */
+
+/* ---------- 3. 状态页遥测网格微调 ---------- */
+/* 内核/亮度链路的数值偏长（如 2/3、144.0、请求原始值），在遥测网格内
+   收小一号防溢出；只命中 .tele-grid 容器，不波及设备卡的 .about-grid
+   及其 12.5px 的 .about-val（由 base.css 定义）。 */
+.tele-grid .tele-val {
+  font-size: 15px;
+}

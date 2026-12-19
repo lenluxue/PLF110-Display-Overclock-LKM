@@ -1,0 +1,381 @@
+/* ==========================================================================
+   apps.css —— 应用页样式（PLF110 Display Overclock · KernelSU WebUI）
+   --------------------------------------------------------------------------
+   覆盖范围：#pane-apps 内的筛选工具栏与应用列表：
+   .controls / .search-box / #search-input、.filter-tabs / .filter-tab、
+   .app-list / .app-row 及其子元素、.list-placeholder。
+
+   变量契约：全部颜色、圆角、阴影、动效由 themes.css 提供，本文件只引用：
+   --bg --surface --surface-2 --surface-3 --text --text-2 --muted --accent
+   --accent-2 --accent-contrast --accent-soft --ok --warn --bad --border
+   --border-subtle --r-card --r-chip --r-dock --shadow-card --shadow-float
+   --inset-press --ease-spring --ease-out --dur --dur-slow --scrim
+   --glass-blur --font --rate-60 --rate-90 --rate-120 --rate-144 --rate-auto
+
+   脚本契约：
+   · filter-gesture.js 测量 .filter-tabs 后写入 CSS 变量驱动滑块 thumb：
+     --filter-origin-x/y、--filter-all-width、--filter-configured-width、
+     --filter-travel-x、--filter-thumb-height、--filter-drag-x。
+   · spotlight.js 向 .app-row 写入 --spot-x/--spot-y 并切换 .is-lit。
+
+   性能约定：.app-list 容器不使用 backdrop-filter（旧版优化）；
+   行内 backdrop-filter 直接引用 --glass-blur——非玻璃主题下 themes.css
+   将其解析为无效值，天然不产生模糊开销。离屏行用 content-visibility
+   跳过渲染，配合 app.js 的图标懒加载。
+   ========================================================================== */
+
+
+/* ===== 1. 筛选工具栏 ===== */
+
+.controls {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 12px;
+}
+
+/* 搜索框：独立胶囊，聚焦时描边高亮 */
+.search-box {
+  display: flex;
+  flex: 1;
+  min-width: 0;
+  align-items: center;
+  gap: 8px;
+  padding: 11px 13px;
+  background: var(--surface);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--r-card);
+  transition: border-color var(--dur);
+  backdrop-filter: var(--glass-blur);
+  -webkit-backdrop-filter: var(--glass-blur);
+}
+.search-box svg {
+  width: 17px;
+  height: 17px;
+  flex: none;
+  color: var(--muted);
+}
+.search-box input {
+  flex: 1;
+  min-width: 0;
+  width: 100%;
+  padding: 0;
+  border: 0;
+  background: none;
+  outline: none;
+  /* 保留 type="search" 的原生清除按钮，不重置 appearance */
+  font: inherit;
+  font-size: 13.5px;
+  color: var(--text);
+}
+.search-box input::placeholder { color: var(--muted); }
+.search-box:focus-within { border-color: var(--accent); }
+
+
+/* ===== 2. 筛选胶囊 ===== */
+/* 滑块 thumb 的几何全部由 filter-gesture.js 测量后写入 CSS 变量；
+   position:relative 与明确的 padding:3px 是测量基准，不可改动。 */
+
+.filter-tabs {
+  position: relative;
+  display: flex;
+  flex: none;
+  gap: 2px;
+  padding: 3px;
+  background: var(--surface-3);
+  border-radius: var(--r-chip);
+  isolation: isolate; /* thumb 与按钮独立分层，不受页面层级干扰 */
+  touch-action: none; /* 长按左右拖动切换需要独占手势 */
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-tap-highlight-color: transparent;
+}
+
+/* 滑块 thumb：默认值按「等分两栏」兜底，JS 测量后由内联变量覆盖 */
+.filter-tabs::before {
+  position: absolute;
+  top: calc(var(--filter-origin-y, 3px));
+  left: var(--filter-origin-x, 3px);
+  z-index: 0;
+  width: var(--filter-all-width, calc((100% - 10px) / 2));
+  height: var(--filter-thumb-height, 34px);
+  background: var(--surface);
+  border-radius: calc(var(--r-chip) - 2px);
+  box-shadow: var(--shadow-card);
+  content: "";
+  pointer-events: none;
+  transform: translate3d(0, 0, 0);
+  will-change: transform;
+  transition: transform .3s var(--ease-spring);
+}
+.filter-tabs[data-active-filter="configured"]::before {
+  width: var(--filter-configured-width, calc((100% - 10px) / 2));
+  transform: translate3d(var(--filter-travel-x, calc(100% + 2px)), 0, 0);
+}
+/* 拖动中：位置完全交给 --filter-drag-x，关闭过渡以跟手 */
+.filter-tabs.is-dragging::before {
+  transform: translate3d(var(--filter-drag-x, 0px), 0, 0);
+  transition: none;
+}
+.filter-tabs.is-dragging { cursor: grabbing; }
+
+.filter-tab {
+  position: relative;
+  z-index: 1;
+  min-width: 56px;
+  min-height: 36px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 7px 12px;
+  border: 0;
+  background: none;
+  border-radius: inherit;
+  font: inherit;
+  font-size: 12.5px;
+  font-weight: 500;
+  color: var(--text-2);
+  cursor: pointer;
+  transition: color var(--dur);
+}
+.filter-tab.is-active {
+  color: var(--accent);
+  font-weight: 600;
+}
+
+
+/* ===== 3. 应用列表 ===== */
+
+.app-list { display: block; }
+
+/* 只读模式：整行降透明但仍可点击查看（ColorOS 17 下只显示配置） */
+.app-list.is-readonly .app-row { opacity: .85; }
+
+
+/* ===== 4. 应用行 ===== */
+
+.app-row {
+  position: relative;
+  overflow: hidden; /* 收住光斑，不溢出卡片圆角 */
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  margin-bottom: 8px;
+  padding: 10px 12px;
+  text-align: left;
+  color: var(--text);
+  background: var(--surface);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--r-card);
+  font: inherit;
+  cursor: pointer;
+  user-select: none;
+  -webkit-user-select: none;
+  backdrop-filter: var(--glass-blur);
+  -webkit-backdrop-filter: var(--glass-blur);
+  transition: transform var(--dur), border-color var(--dur);
+  -webkit-tap-highlight-color: transparent;
+}
+.app-row:active { transform: scale(.985); }
+
+/* 光斑：spotlight.js 写入 --spot-x/--spot-y，按压点亮、松手熄灭 */
+.app-row::after {
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(130px circle at var(--spot-x, 50%) var(--spot-y, 50%), var(--accent-soft), transparent 70%);
+  content: "";
+  opacity: 0;
+  transition: opacity .18s ease;
+  pointer-events: none;
+}
+.app-row.is-lit::after { opacity: 1; }
+/* 行内容浮在光斑之上，保持文字清晰 */
+.app-row > * { position: relative; z-index: 1; }
+
+
+/* ===== 5. 应用图标 ===== */
+
+.app-icon {
+  display: flex;
+  width: 40px;
+  height: 40px;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  color: var(--text-2);
+  background: var(--surface-2);
+  border-radius: 12px;
+}
+.app-icon svg { width: 22px; height: 22px; }
+.app-icon img {
+  display: none; /* 图标跨进程加载，成功后 .has-image 才显示 */
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.app-icon.has-image svg { display: none; }
+.app-icon.has-image img { display: block; }
+
+
+/* ===== 6. 应用文本区 ===== */
+
+.app-copy {
+  display: flex;
+  flex: 1;
+  min-width: 0;
+  flex-direction: column;
+  gap: 2px;
+}
+.app-name {
+  overflow: hidden;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--text);
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.app-package {
+  overflow: hidden;
+  font-size: 11px;
+  color: var(--muted);
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+/* 场景标签：如「游戏」「视频」，有 sceneLabel 才渲染 */
+.app-policy {
+  display: inline-block;
+  align-self: flex-start;
+  margin-top: 2px;
+  padding: 2px 7px;
+  color: var(--accent);
+  background: var(--accent-soft);
+  border-radius: 6px;
+  font-size: 10.5px;
+}
+
+
+/* ===== 7. 刷新率标签（类名由 app.js 生成） ===== */
+
+.rate-tag {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  padding: 4px 10px;
+  color: var(--text-2);
+  background: var(--surface-2);
+  border-radius: var(--r-chip);
+  font-size: 11.5px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+/* 系统默认：低调中性 */
+.rate-tag.is-system { color: var(--muted); }
+/* 自定义模式：虚线描边表示未知档位 */
+.rate-tag.is-unknown {
+  color: var(--muted);
+  border: 1px dashed var(--border);
+}
+/* 彩色档：先写 rgba 近似色兜底，再用 color-mix 覆盖（新 WebView 均支持） */
+.rate-tag.is-rate-60 {
+  color: var(--rate-60);
+  background: rgba(52, 199, 89, .12);
+  background: color-mix(in srgb, var(--rate-60) 14%, transparent);
+}
+.rate-tag.is-rate-90 {
+  color: var(--rate-90);
+  background: rgba(30, 144, 255, .12);
+  background: color-mix(in srgb, var(--rate-90) 14%, transparent);
+}
+.rate-tag.is-rate-120 {
+  color: var(--rate-120);
+  background: rgba(255, 159, 10, .14);
+  background: color-mix(in srgb, var(--rate-120) 14%, transparent);
+}
+.rate-tag.is-rate-144 {
+  color: var(--rate-144);
+  background: rgba(175, 82, 222, .14);
+  background: color-mix(in srgb, var(--rate-144) 14%, transparent);
+}
+/* .rate-tag-label 无额外样式，仅承载文字 */
+
+
+/* ===== 8. 行尾箭头 ===== */
+
+.row-chevron {
+  width: 17px;
+  height: 17px;
+  flex: none;
+  color: var(--muted);
+}
+
+
+/* ===== 9. 占位提示（加载态 / 空态 / 错误态） ===== */
+
+.list-placeholder {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  padding: 36px 0;
+  color: var(--muted);
+  font-size: 12.5px;
+}
+.list-placeholder.is-empty strong {
+  font-size: 14px;
+  color: var(--text-2);
+}
+.list-placeholder.is-empty span {
+  font-size: 12px;
+  color: var(--muted);
+}
+/* 加载圈：只作用于列表占位内的 .spinner，
+   避免与其他页面（保存按钮、状态页）的 .spinner 样式互相覆盖 */
+.list-placeholder .spinner {
+  width: 16px;
+  height: 16px;
+  flex: none;
+  border: 2px solid var(--border-subtle);
+  border-top-color: var(--accent);
+  border-radius: 50%;
+  animation: apps-spin .8s linear infinite;
+}
+@keyframes apps-spin { to { transform: rotate(360deg); } }
+
+
+/* ===== 10. 微调与可访问性 ===== */
+
+/* 首行不需要特殊样式；margin-top 归零，行距由 margin-bottom 统一 */
+.app-row.is-first-visible { margin-top: 0; }
+.filter-tab:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+.app-row:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px; /* 内描边，避免被相邻卡片遮挡 */
+}
+
+
+/* ===== 11. 滚动性能与悬停 ===== */
+
+/* 离屏行跳过渲染：200+ 行时行级 backdrop-filter 与光斑都不重复计算 */
+@supports (content-visibility: auto) {
+  .app-row {
+    content-visibility: auto;
+    contain-intrinsic-size: auto 64px;
+  }
+}
+
+/* 桌面悬停：只提亮描边，不与按压光斑抢戏 */
+@media (hover: hover) and (pointer: fine) {
+  .app-row:hover { border-color: var(--border); }
+}
+
+/* 减少动态效果：thumb 跟手性不受影响，只去掉装饰性过渡 */
+@media (prefers-reduced-motion: reduce) {
+  .filter-tabs::before,
+  .app-row,
+  .app-row::after { transition: none; }
+}

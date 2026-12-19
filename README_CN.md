@@ -16,9 +16,12 @@
 
 ## 当前版本
 
-**Stable-282**：应用刷新率 WebUI，区分默认与手动设置，支持搜索、筛选、保存和恢复。
-玻璃界面、刷新率配色与滑动交互；亮度设置合并为 `brightness.conf`，默认增益 92%。
-保留 1399Mbps 144Hz 链路、指纹与原有启动流程。完整安装包仅放在发行版。
+**Stable-285**：WebUI 全面重构——五套可切换设计语言（MD4 表现力 / 液态玻璃 /
+Material 3 / Miuix / Soft UI），长按拖拽擦选切页的悬浮底栏，新增亮度补偿可视化
+编辑页（增益、同步、曲线，热生效）。保留应用刷新率页（默认/手动、搜索、筛选、
+保存、恢复）与 1399Mbps 144Hz 链路、指纹、启动流程。完整安装包仅放在发行版。
+
+设计细节与目录结构见 [Stable-285 WebUI](docs/Stable-285-WebUI.md)。
 
 ## 兼容与风险
 
@@ -30,6 +33,7 @@
 
 ## 源码与致谢
 
+- [Stable-285 WebUI 设计](docs/Stable-285-WebUI.md)
 - [Stable-282 实现说明](docs/Stable-282.md)
 - [构建与 ABI 参考](docs/Reference-build_CN.md)
 - [配套模块流程](docs/Stable-282-Module.md)

@@ -1,0 +1,758 @@
+/* SPDX-License-Identifier: GPL-2.0-only */
+/* PLF110 Display Overclock · WebUI 基础组件样式（base）
+ *
+ * 职责：全局重置、状态类契约（JS 依赖）、顶栏、标题、
+ * 状态条、卡片、遥测网格、按钮、分段开关、主题选择、
+ * 提示条与关于页组件。
+ *
+ * 依赖：themes.css 提供全部设计变量（颜色/圆角/阴影/动效），
+ * 本文件只引用变量，不定义取值。加载顺序由 style.css 保证：
+ * themes.css 先于本文件。
+ *
+ * 状态类契约（app.js / tabs.js 依赖，勿改名）：
+ *   [hidden]                    全局强制隐藏
+ *   .icon-button.is-spinning    触发 refresh-spin 单次旋转，
+ *                               app.js 监听 animationend 收尾
+ *   .status-light               默认加载态（脉冲）
+ *   .status-light.is-ready      就绪（--ok + 微光晕）
+ *   .status-light.is-error      错误（--bad）
+ *   .md-seg-opt.active          分段开关选中
+ *   .theme-chip[aria-checked]   主题卡选中
+ */
+
+/* ==================== 1. 基础重置 ==================== */
+
+* {
+  box-sizing: border-box;
+  margin: 0;
+}
+
+html {
+  -webkit-text-size-adjust: 100%;
+}
+
+/* 触摸友好：去掉移动端点击高亮闪边 */
+* {
+  -webkit-tap-highlight-color: transparent;
+}
+
+body {
+  min-height: 100vh;
+  padding-bottom: calc(96px + env(safe-area-inset-bottom)); /* 给固定底栏留位 */
+  color: var(--text);
+  background: var(--bg);
+  font-family: var(--font);
+  -webkit-font-smoothing: antialiased;
+  overscroll-behavior-y: contain;
+}
+
+/* 按钮/输入继承字体与前景色，去掉 WebView 原生按钮外观 */
+button,
+input,
+select,
+textarea {
+  font: inherit;
+  color: inherit;
+}
+
+button {
+  appearance: none;
+  -webkit-appearance: none;
+  background: none;
+  border: 0;
+  padding: 0;
+  cursor: pointer;
+  touch-action: manipulation;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+
+/* 状态类契约：hidden 属性永远生效，不被 display 覆盖 */
+[hidden] {
+  display: none !important;
+}
+
+/* 键盘焦点：accent 描边 */
+:where(button, input, textarea, select, a):focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+/* ==================== 2. 应用外壳 ==================== */
+
+.app-shell {
+  position: relative;
+  z-index: 1;
+  max-width: var(--content-max);
+  margin: 0 auto;
+  padding: 0 16px;
+}
+
+/* ==================== 3. 顶栏 ==================== */
+
+.topbar {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 16px 0 10px;
+}
+
+.brand-mark {
+  width: 40px;
+  height: 40px;
+  flex: none;
+  overflow: hidden;
+  background: var(--surface-2);
+  border: 1px solid var(--border-subtle);
+  border-radius: 12px;
+}
+
+.brand-mark img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.heading-copy {
+  min-width: 0;
+}
+
+.heading-copy h1 {
+  font-size: 20px;
+  font-weight: 700;
+  letter-spacing: .2px;
+}
+
+.heading-subtitle {
+  margin-top: 2px;
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.top-actions {
+  display: flex;
+  gap: 8px;
+  margin-left: auto;
+}
+
+/* ==================== 4. 图标按钮 ==================== */
+
+.icon-button {
+  display: inline-flex;
+  width: 40px;
+  height: 40px;
+  align-items: center;
+  justify-content: center;
+  color: var(--text-2);
+  background: var(--surface-2);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--r-chip);
+  cursor: pointer;
+  transition: background var(--dur), transform var(--dur), color var(--dur);
+}
+
+.icon-button svg {
+  width: 20px;
+  height: 20px;
+}
+
+.icon-button:active {
+  transform: scale(.92);
+}
+
+/* 状态类契约：刷新旋转。单次 360deg 后由 app.js 借
+   animationend（动画名 refresh-spin）移除类，勿改动画名。 */
+.icon-button.is-spinning svg {
+  animation: refresh-spin .8s linear;
+  transform-origin: center;
+}
+
+@keyframes refresh-spin {
+  from { transform: rotate(0deg); }
+  to   { transform: rotate(360deg); }
+}
+
+/* ==================== 5. 列表标题 ==================== */
+
+.list-heading {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 10px;
+  margin: 14px 0 10px;
+}
+
+.list-heading h2 {
+  font-size: 17px;
+  font-weight: 700;
+}
+
+.list-heading p {
+  margin-top: 3px;
+  color: var(--muted);
+  font-size: 12px;
+}
+
+/* ==================== 6. 状态条与状态灯 ==================== */
+
+.status-strip {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin: 2px 0 10px;
+  color: var(--muted);
+  font-size: 12px;
+}
+
+/* 状态类契约：无类 = 加载中（脉冲），is-ready / is-error 由 JS 切换 */
+.status-light {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--muted);
+  transition: background var(--dur);
+  animation: status-light-pulse 1.5s var(--ease-out) infinite;
+}
+
+.status-light.is-ready {
+  background: var(--ok);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--ok) 20%, transparent); /* 微光晕 */
+  animation: none;
+}
+
+.status-light.is-error {
+  background: var(--bad);
+  animation: none;
+}
+
+@keyframes status-light-pulse {
+  0%, 100% { opacity: 1; }
+  50%      { opacity: .35; }
+}
+
+/* ==================== 7. 加载圈 ==================== */
+
+.spinner {
+  display: inline-block;
+  width: 14px;
+  height: 14px;
+  border: 2px solid var(--surface-3);
+  border-top-color: var(--accent);
+  border-radius: 50%;
+  animation: plf-spin .8s linear infinite;
+}
+
+@keyframes plf-spin {
+  to { transform: rotate(360deg); }
+}
+
+/* ==================== 8. 卡片 ==================== */
+
+.stat-card {
+  padding: 16px;
+  margin-bottom: 12px;
+  background: var(--surface);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--r-card);
+  box-shadow: var(--shadow-card);
+  backdrop-filter: var(--glass-blur);          /* --glass-blur 为 none 时无效果 */
+  -webkit-backdrop-filter: var(--glass-blur);
+}
+
+/* 卡片小节标题 */
+.about-sec {
+  margin-bottom: 10px;
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: .4px;
+}
+
+/* ==================== 9. 遥测网格（状态页） ==================== */
+
+.tele-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.tele-cell {
+  padding: 10px 8px;
+  text-align: center;
+  background: var(--surface-2);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--r-chip);
+}
+
+.tele-label {
+  margin-bottom: 4px;
+  color: var(--muted);
+  font-size: 11px;
+}
+
+.tele-val {
+  color: var(--text);
+  font-size: 16px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.tele-note {
+  margin-top: 10px;
+  color: var(--muted);
+  font-size: 11.5px;
+  line-height: 1.6;
+}
+
+/* ==================== 10. 设备信息网格（状态/关于页） ==================== */
+
+.about-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.about-wide {
+  grid-column: span 2;
+}
+
+.about-val {
+  font-size: 13.5px;
+  overflow-wrap: anywhere; /* 构建 ID 等长值在窄格内可断行 */
+}
+
+/* ==================== 11. 按钮 ==================== */
+
+/* 主按钮：渐变强调色 */
+.primary-button {
+  display: inline-flex;
+  min-height: 40px;
+  align-items: center;
+  gap: 6px;
+  padding: 10px 18px;
+  color: var(--accent-contrast);
+  background: linear-gradient(135deg, var(--accent), var(--accent-2));
+  border: 0;
+  border-radius: var(--r-chip);
+  box-shadow: var(--shadow-float);
+  font-size: 13.5px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: transform var(--dur), opacity var(--dur);
+}
+
+.primary-button svg {
+  width: 15px;
+  height: 15px;
+}
+
+/* 次按钮：与主按钮同构，改用次级表面 */
+.secondary-button {
+  display: inline-flex;
+  min-height: 40px;
+  align-items: center;
+  gap: 6px;
+  padding: 10px 18px;
+  color: var(--text-2);
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  border-radius: var(--r-chip);
+  font-size: 13.5px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: transform var(--dur), opacity var(--dur);
+}
+
+/* 危险按钮：与主按钮同构，改用警示色 */
+.danger-button {
+  display: inline-flex;
+  min-height: 40px;
+  align-items: center;
+  gap: 6px;
+  padding: 10px 18px;
+  color: #fff; /* 契约指定：危险按钮固定白字 */
+  background: var(--bad);
+  border: 0;
+  border-radius: var(--r-chip);
+  font-size: 13.5px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: transform var(--dur), opacity var(--dur);
+}
+
+.danger-button svg,
+.secondary-button svg {
+  width: 15px;
+  height: 15px;
+}
+
+/* 禁用态：三类按钮语义一致，统一弱化并禁点 */
+.primary-button:disabled,
+.secondary-button:disabled,
+.danger-button:disabled {
+  opacity: .45;
+  pointer-events: none;
+}
+
+/* 文本按钮：无底无框，行内强调 */
+.text-button {
+  min-height: 40px;
+  padding: 6px 8px;
+  color: var(--accent);
+  background: none;
+  border: 0;
+  font-size: 12.5px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: transform var(--dur), color var(--dur);
+}
+
+/* ==================== 12. 分段开关 ==================== */
+
+.md-seg-switch {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 2px;
+  padding: 3px;
+  background: var(--surface-3);
+  border-radius: var(--r-chip);
+}
+
+.md-seg-opt {
+  min-height: 40px; /* 触摸目标 */
+  padding: 7px 0;
+  color: var(--text-2);
+  background: none;
+  border: 0;
+  border-radius: calc(var(--r-chip) - 3px);
+  font-size: 12px;
+  cursor: pointer;
+  transition: background var(--dur), color var(--dur), box-shadow var(--dur), transform var(--dur);
+}
+
+/* 状态类契约：选中态；兼容 tabs.js 新实现可能切换的 aria-checked */
+.md-seg-opt.active,
+.md-seg-opt[aria-checked="true"] {
+  color: var(--text);
+  background: var(--surface);
+  box-shadow: var(--shadow-card);
+  font-weight: 600;
+}
+
+/* ==================== 13. 主题选择（设计语言） ==================== */
+
+.theme-picker {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.theme-chip {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 11px 13px;
+  text-align: left;
+  background: var(--surface-2);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--r-card);
+  cursor: pointer;
+  transition: border-color var(--dur), background var(--dur), transform var(--dur);
+}
+
+/* 状态类契约：选中态由 aria-checked 驱动；兼容 JS 同步的 .active */
+.theme-chip[aria-checked="true"],
+.theme-chip.active {
+  background: var(--accent-soft);
+  border-color: var(--accent);
+}
+
+/* 色板预览：五个主题方向的小样 */
+.theme-swatch {
+  position: relative;
+  width: 46px;
+  height: 34px;
+  flex: none;
+  overflow: hidden;
+  border: 1px solid rgba(0, 0, 0, .08);
+  border-radius: 10px;
+}
+
+.sw-dot {
+  position: absolute;
+  bottom: 8px;
+  left: 8px;
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+}
+
+.sw-bar {
+  position: absolute;
+  top: 8px;
+  right: 7px;
+  width: 22px;
+  height: 5px;
+  border-radius: 3px;
+}
+
+/* 五个配色类（色板小样的具体配色，由契约指定）
+   深色模式下浅色小样过亮，用 html[data-theme="dark"] 覆盖为对应深色观感 */
+.sw-md4   { background: linear-gradient(135deg, #5B5BD6, #B05CE6); }
+.sw-glass { background: linear-gradient(135deg, rgba(10, 132, 255, .9), rgba(34, 211, 238, .9)); }
+.sw-m3    { background: #EEF3F0; }
+.sw-miuix { background: linear-gradient(135deg, #FF6700, #FF9500); }
+.sw-soft  {
+  background: #E4E9F0;
+  box-shadow: inset 2px 2px 5px rgba(163, 177, 198, .6), inset -2px -2px 5px rgba(255, 255, 255, .9);
+}
+html[data-theme="dark"] .sw-md4   { background: linear-gradient(135deg, #6E6AE8, #C77BF0); }
+html[data-theme="dark"] .sw-glass { background: linear-gradient(135deg, rgba(64, 156, 255, .9), rgba(100, 210, 255, .9)); }
+html[data-theme="dark"] .sw-m3    { background: #1A1F1C; }
+html[data-theme="dark"] .sw-miuix { background: linear-gradient(135deg, #FF7A00, #FFA733); }
+html[data-theme="dark"] .sw-soft  {
+  background: #23262E;
+  box-shadow: inset 2px 2px 5px rgba(0, 0, 0, .5), inset -2px -2px 5px rgba(255, 255, 255, .10);
+}
+
+.sw-md4 .sw-dot   { background: #FFFFFF; }
+.sw-glass .sw-dot { background: #FFFFFF; }
+.sw-m3 .sw-dot    { background: #00696B; }
+.sw-miuix .sw-dot { background: #FFFFFF; }
+.sw-soft .sw-dot  { background: #6C5CE7; }
+
+.sw-md4 .sw-bar   { background: rgba(255, 255, 255, .85); }
+.sw-glass .sw-bar { background: rgba(255, 255, 255, .85); }
+.sw-m3 .sw-bar    { background: #4A6363; }
+.sw-miuix .sw-bar { background: rgba(255, 255, 255, .85); }
+.sw-soft .sw-bar  { background: #8A97AB; }
+
+.theme-chip-copy {
+  min-width: 0;
+}
+
+.theme-chip-copy strong {
+  display: block;
+  color: var(--text);
+  font-size: 13.5px;
+}
+
+.theme-chip-copy span {
+  display: block;
+  margin-top: 2px;
+  color: var(--muted);
+  font-size: 11px;
+}
+
+/* ==================== 14. 只读提示条 ==================== */
+
+.readonly-banner {
+  padding: 10px 12px;
+  margin-bottom: 12px;
+  color: var(--text-2);
+  background: var(--accent-soft);
+  border: 1px solid var(--border);
+  border-left: 3px solid var(--warn); /* 左侧警示竖条叠加 */
+  border-radius: var(--r-card);
+  font-size: 12.5px;
+  line-height: 1.55;
+}
+
+/* ==================== 15. 重启显示服务提示 ==================== */
+
+.reload-hint {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 12px;
+  margin-bottom: 12px;
+  color: var(--text-2);
+  background: var(--surface-2);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--r-card);
+  font-size: 12px;
+}
+
+.reload-hint span {
+  min-width: 0;
+}
+
+.reload-button {
+  min-height: 40px;
+  flex: none;
+  padding: 6px 12px;
+  color: var(--accent);
+  background: var(--accent-soft);
+  border: 1px solid var(--accent);
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: transform var(--dur), background var(--dur), border-color var(--dur);
+}
+
+/* ==================== 16. 关于页头部 ==================== */
+
+.about-head {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.about-icon {
+  width: 52px;
+  height: 52px;
+  flex: none;
+  object-fit: cover;
+  border-radius: 14px;
+}
+
+.about-title {
+  min-width: 0;
+}
+
+.about-title strong {
+  display: block;
+  color: var(--text);
+  font-size: 15px;
+}
+
+.about-title span {
+  display: block;
+  margin-top: 3px;
+  color: var(--muted);
+  font-size: 12px;
+}
+
+/* ==================== 17. 关于页功能列表 ==================== */
+
+.about-list {
+  padding: 0;
+  list-style: none;
+}
+
+.about-list li {
+  position: relative;
+  padding: 6px 0 6px 18px;
+  color: var(--text-2);
+  font-size: 13px;
+  line-height: 1.6;
+}
+
+.about-list li::before {
+  content: "";
+  position: absolute;
+  top: 14px;
+  left: 2px;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--accent);
+}
+
+/* ==================== 18. 关于页外链 ==================== */
+
+.about-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.about-links a {
+  display: inline-flex;
+  min-height: 40px; /* 触摸目标 */
+  align-items: center;
+  gap: 6px;
+  padding: 7px 12px;
+  color: var(--accent);
+  background: var(--accent-soft);
+  border-radius: 999px;
+  font-size: 12.5px;
+  font-weight: 600;
+  text-decoration: none;
+  transition: transform var(--dur), background var(--dur);
+}
+
+/* ==================== 19. 其他模块仓库列表 ==================== */
+
+.repo-list {
+  padding: 0;
+  margin: 0;
+  list-style: none;
+}
+
+.repo-list li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 11px 0;
+  border-top: 1px solid var(--border-subtle);
+}
+
+.repo-list li:first-child {
+  padding-top: 2px;
+  border-top: 0;
+}
+
+.repo-copy {
+  min-width: 0;
+}
+
+.repo-copy strong {
+  display: block;
+  color: var(--text);
+  font-size: 13.5px;
+}
+
+.repo-copy span {
+  display: block;
+  margin-top: 2px;
+  color: var(--muted);
+  font-size: 11.5px;
+}
+
+.repo-link {
+  min-height: 40px; /* 触摸目标 */
+  display: inline-flex;
+  align-items: center;
+  flex: none;
+  padding: 5px 10px;
+  color: var(--accent);
+  background: var(--accent-soft);
+  border-radius: 999px;
+  font-size: 11.5px;
+  font-weight: 600;
+  text-decoration: none;
+  transition: transform var(--dur), background var(--dur);
+}
+
+/* ==================== 20. 按压反馈（契约：所有按钮类缩放） ==================== */
+
+/* 统一按压：微缩 .97，时长用 --dur；icon-button 按组件定义缩到 .92 */
+.primary-button:active:not(:disabled),
+.secondary-button:active:not(:disabled),
+.danger-button:active:not(:disabled),
+.text-button:active,
+.md-seg-opt:active,
+.theme-chip:active,
+.reload-button:active,
+.about-links a:active,
+.repo-link:active {
+  transform: scale(.97);
+}
+
+/* ==================== 21. 动效降级（无障碍） ==================== */
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: .01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: .01ms !important;
+  }
+}

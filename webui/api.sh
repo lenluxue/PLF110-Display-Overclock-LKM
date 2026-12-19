@@ -8,6 +8,8 @@ OVERRIDE_TARGET=/data/system/refresh_rate_config_user_override.xml
 MANAGED_FILE="$STATE_DIR/webui_app_rates.conf"
 WEBUI_STATE="$STATE_DIR/webui_app_rates.state"
 WEBUI_BACKUP="$STATE_DIR/refresh_rate_config_user_override.webui-backup.xml"
+BRIGHTNESS_CONF="$MODDIR/brightness.conf"
+BRIGHTNESS_STATUS="/sys/module/PLF110_Display_OC/parameters/brightness_sync_status"
 
 fail() {
     echo "ERROR: $*" >&2
@@ -302,11 +304,237 @@ restore_config() {
     printf 'OK\t已恢复\n'
 }
 
+# ---- 亮度补偿（brightness.conf） ---------------------------------------------
+# 校验规则与内核 src/brightness_gain.h / src/brightness_config.h 完全一致：
+# plf_parse_gain：整数位 1..5、可选单个小数位、定点值 700..1000（即 70.0..100.0）；
+# plf_parse_curve：pivot 整数 3..3514、low/mid/high 同 gain 且 low<=mid<=high、
+# 可选 low_extra∈{0,1}:high_extra（整数位 1..2、可选 1 位小数、定点 <=50，即 0..5.0）。
+# 用 awk 全程按 ×10 定点整数比较，不依赖浮点。
+
+bright_valid_conf() {
+    [ -r "$BRIGHTNESS_CONF" ] || return 1
+    # 内核 plf_parse_brightness_config：长度 1..511 字节（>=512 拒绝）
+    size=$(wc -c < "$BRIGHTNESS_CONF" 2>/dev/null)
+    case "$size" in ''|*[!0-9]*) return 1 ;; esac
+    [ "$size" -ge 1 ] && [ "$size" -lt 512 ] || return 1
+    awk '
+        /^[ \t\r]*#/ { next }
+        /^[ \t\r]*$/ { next }
+        {
+            # 与内核一致：整行 trim 后按第一个 "=" 切 key/value，再各自 trim
+            line = $0
+            pos = index(line, "=")
+            if (pos == 0) { bad = 1; next }
+            key = substr(line, 1, pos - 1)
+            val = substr(line, pos + 1)
+            sub(/^[ \t\r]+/, "", key); sub(/[ \t\r]+$/, "", key)
+            sub(/^[ \t\r]+/, "", val); sub(/[ \t\r]+$/, "", val)
+        }
+        key == "gain" {
+            if (seen_gain++) bad = 1
+            else if (!val_bad(val, 5) && value_of(val) >= 700 && value_of(val) <= 1000) have_gain = 1
+            next
+        }
+        key == "sync" {
+            if (seen_sync++) bad = 1
+            else if (val == "0" || val == "1") have_sync = 1
+            next
+        }
+        key == "curve" {
+            if (seen_curve++) bad = 1
+            else if (curve_ok(val)) have_curve = 1
+            next
+        }
+        { bad = 1 }
+        function val_bad(v, maxd,  i, d) {
+            d = 0
+            for (i = 1; i <= length(v); i++) {
+                c = substr(v, i, 1)
+                if (c == ".") { d++; if (d > 1) return 1; continue }
+                if (c !~ /[0-9]/) return 1
+            }
+            if (d == 1 && v !~ /^[0-9]+[.][0-9]$/) return 1
+            sub(/[.][0-9]$/, "", v)
+            return length(v) < 1 || length(v) > maxd
+        }
+        function value_of(v,  whole, units) {
+            whole = v
+            units = 0
+            if (v ~ /[.]/) {
+                sub(/[.].*$/, "", whole)
+                units = substr(v, index(v, ".") + 1, 1) + 0
+            }
+            return whole * 10 + units
+        }
+        function curve_ok(v,  p, rest, low, mid, high, ext, f, w, wd, e, ed) {
+            if (v == "0") return 1
+            if (v !~ /^1:/) return 0
+            rest = substr(v, 3)
+            if (index(rest, ":") == 0) return 0
+            p = substr(rest, 1, index(rest, ":") - 1)
+            rest = substr(rest, index(rest, ":") + 1)
+            if (p !~ /^[0-9]+$/ || p + 0 < 3 || p + 0 > 3514) return 0
+            # 切出 low/mid/high 三段 gain
+            if (index(rest, ":") == 0) return 0
+            low = substr(rest, 1, index(rest, ":") - 1)
+            rest = substr(rest, index(rest, ":") + 1)
+            if (index(rest, ":") == 0) return 0
+            mid = substr(rest, 1, index(rest, ":") - 1)
+            rest = substr(rest, index(rest, ":") + 1)
+            if (val_bad(low, 5) || val_bad(mid, 5) || value_of(low) < 700 || value_of(low) > 1000 || value_of(mid) < 700 || value_of(mid) > 1000) return 0
+            if (index(rest, ":") != 0) {
+                high = substr(rest, 1, index(rest, ":") - 1)
+                rest = substr(rest, index(rest, ":") + 1)
+                # 可选尾段 low_extra:high_extra
+                if (rest !~ /^[01]:/) return 0
+                ext = substr(rest, 3)
+                if (ext ~ /^[0-9]+[.][0-9]$/) {
+                    wd = substr(ext, 1, length(ext) - 2)
+                    ed = substr(ext, length(ext), 1)
+                } else if (ext ~ /^[0-9]+$/) {
+                    wd = ext; ed = 0
+                } else return 0
+                w = wd + 0
+                if (length(wd) < 1 || length(wd) > 2) return 0
+                if (w * 10 + (ed + 0) > 50) return 0
+            } else {
+                high = rest
+            }
+            if (val_bad(high, 5) || value_of(high) < 700 || value_of(high) > 1000) return 0
+            return value_of(low) <= value_of(mid) && value_of(mid) <= value_of(high)
+        }
+        END { exit !(have_gain && have_sync && have_curve && !bad) }
+    ' "$BRIGHTNESS_CONF"
+}
+
+brightness_get() {
+    # 只读：失败不退出非零，字段给 -
+    gain=-
+    sync=-
+    curve=-
+    if [ -r "$BRIGHTNESS_CONF" ]; then
+        gain=$(sed -n 's/^gain=//p' "$BRIGHTNESS_CONF" 2>/dev/null | head -n 1)
+        sync=$(sed -n 's/^sync=//p' "$BRIGHTNESS_CONF" 2>/dev/null | head -n 1)
+        curve=$(sed -n 's/^curve=//p' "$BRIGHTNESS_CONF" 2>/dev/null | head -n 1)
+    fi
+    [ -n "$gain" ] || gain=-
+    [ -n "$sync" ] || sync=-
+    [ -n "$curve" ] || curve=-
+    worker=0
+    [ -n "$(pidof plf110-brightness-comp 2>/dev/null)" ] && worker=1
+    live=0
+    gain_scale=-
+    if [ -r "$BRIGHTNESS_STATUS" ]; then
+        # 内核节点为 "k=v k=v" 单行，与 action.sh 同样的字段提取方式
+        status_line=$(cat "$BRIGHTNESS_STATUS" 2>/dev/null)
+        enabled=$(printf '%s' "$status_line" | tr ' ' '\n' | sed -n 's/^enabled=//p' | head -n 1)
+        live_v=$(printf '%s' "$status_line" | tr ' ' '\n' | sed -n 's/^live=//p' | head -n 1)
+        gain_scale=$(printf '%s' "$status_line" | tr ' ' '\n' | sed -n 's/^gain_scale=//p' | head -n 1)
+        [ -n "$gain_scale" ] || gain_scale=-
+        [ "$enabled" = "1" ] && [ "$live_v" = "1" ] && live=1
+    fi
+    valid=0
+    bright_valid_conf && valid=1
+    printf 'gain=%s\nsync=%s\ncurve=%s\nworker=%s\nlive=%s\ngain_scale=%s\nvalid=%s\n' \
+        "$gain" "$sync" "$curve" "$worker" "$live" "$gain_scale" "$valid"
+}
+
+brightness_set() {
+    gain_v=$1
+    sync_v=$2
+    curve_v=$3
+    # 复刻内核校验；合法后原样写入 $BRIGHTNESS_CONF（worker 每秒热读，不杀进程）
+    bright_valid_values "$gain_v" "$sync_v" "$curve_v" || fail "亮度参数无效"
+    [ -d "$MODDIR" ] || fail "模块目录不存在"
+    tmp="$BRIGHTNESS_CONF.tmp.$$"
+    {
+        printf '%s\n' '# PLF110 brightness configuration'
+        printf '%s\n' '# Generated by WebUI; hot-reloaded by plf110-brightness-comp every 1s.'
+        printf '%s\n' '# gain: 70..100 step 0.1; sync: 0/1; curve: 0 or pivot:low:mid:high[:lowExtra:highExtra]'
+        printf 'gain=%s\nsync=%s\ncurve=%s\n' "$gain_v" "$sync_v" "$curve_v"
+    } > "$tmp" || fail "无法写入亮度配置文件"
+    chmod 0644 "$tmp" 2>/dev/null
+    mv -f "$tmp" "$BRIGHTNESS_CONF" || fail "无法安装亮度配置文件"
+    printf 'OK\t已保存\n'
+}
+
+bright_valid_values() {
+    awk -v gain="$1" -v sync="$2" -v curve="$3" '
+        function val_bad(v, maxd,  i, d, c) {
+            d = 0
+            for (i = 1; i <= length(v); i++) {
+                c = substr(v, i, 1)
+                if (c == ".") { d++; if (d > 1) return 1; continue }
+                if (c !~ /[0-9]/) return 1
+            }
+            if (d == 1 && v !~ /^[0-9]+[.][0-9]$/) return 1
+            sub(/[.][0-9]$/, "", v)
+            return length(v) < 1 || length(v) > maxd
+        }
+        function value_of(v,  whole, units) {
+            whole = v
+            units = 0
+            if (v ~ /[.]/) {
+                sub(/[.].*$/, "", whole)
+                units = substr(v, index(v, ".") + 1, 1) + 0
+            }
+            return whole * 10 + units
+        }
+        function curve_ok(v,  p, rest, low, mid, high, ext, w, wd, ed) {
+            if (v == "0") return 1
+            if (v !~ /^1:/) return 0
+            rest = substr(v, 3)
+            if (index(rest, ":") == 0) return 0
+            p = substr(rest, 1, index(rest, ":") - 1)
+            rest = substr(rest, index(rest, ":") + 1)
+            if (p !~ /^[0-9]+$/ || p + 0 < 3 || p + 0 > 3514) return 0
+            # 切出 low/mid/high 三段 gain
+            if (index(rest, ":") == 0) return 0
+            low = substr(rest, 1, index(rest, ":") - 1)
+            rest = substr(rest, index(rest, ":") + 1)
+            if (index(rest, ":") == 0) return 0
+            mid = substr(rest, 1, index(rest, ":") - 1)
+            rest = substr(rest, index(rest, ":") + 1)
+            if (val_bad(low, 5) || val_bad(mid, 5) || value_of(low) < 700 || value_of(low) > 1000 || value_of(mid) < 700 || value_of(mid) > 1000) return 0
+            if (index(rest, ":") != 0) {
+                high = substr(rest, 1, index(rest, ":") - 1)
+                rest = substr(rest, index(rest, ":") + 1)
+                # 可选尾段 low_extra:high_extra
+                if (rest !~ /^[01]:/) return 0
+                ext = substr(rest, 3)
+                if (ext ~ /^[0-9]+[.][0-9]$/) {
+                    wd = substr(ext, 1, length(ext) - 2)
+                    ed = substr(ext, length(ext), 1)
+                } else if (ext ~ /^[0-9]+$/) {
+                    wd = ext; ed = 0
+                } else return 0
+                w = wd + 0
+                if (length(wd) < 1 || length(wd) > 2) return 0
+                if (w * 10 + (ed + 0) > 50) return 0
+            } else {
+                high = rest
+            }
+            if (val_bad(high, 5) || value_of(high) < 700 || value_of(high) > 1000) return 0
+            return value_of(low) <= value_of(mid) && value_of(mid) <= value_of(high)
+        }
+        BEGIN {
+            if (!(sync == "0" || sync == "1")) exit 1
+            if (val_bad(gain, 5)) exit 1
+            if (value_of(gain) < 700 || value_of(gain) > 1000) exit 1
+            if (!curve_ok(curve)) exit 1
+            exit 0
+        }
+    '
+}
+
 case "$1" in
     list) shift; list_config "$@" ;;
     device) device_info ;;
     set) [ "$#" -eq 3 ] || fail "参数无效"; set_config "$2" "$3" ;;
     restore) restore_config ;;
     boot-apply) apply_managed_overrides || fail "开机重放 WebUI 策略失败" ;;
+    brightness-get) brightness_get ;;
+    brightness-set) [ "$#" -eq 4 ] || fail "参数无效"; brightness_set "$2" "$3" "$4" ;;
+    live) exec sh "$MODDIR/action.sh" --json ;;
     *) fail "未知命令" ;;
 esac

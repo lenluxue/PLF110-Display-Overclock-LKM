@@ -3,19 +3,28 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <meta name="theme-color" content="#eef3f6" media="(prefers-color-scheme: light)">
-  <meta name="theme-color" content="#101923" media="(prefers-color-scheme: dark)">
-  <title>PLF110 · 应用刷新率</title>
-  <link rel="stylesheet" href="./style.css?v=ro-1">
+  <meta name="theme-color" content="#f4f5fb" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#101018" media="(prefers-color-scheme: dark)">
+  <title>PLF110 · 显示控制台</title>
+  <!-- themes.css 提前直连：保证主题变量在首帧可用，避免 @import 串行加载的 FOUC -->
+  <link rel="stylesheet" href="./css/themes.css?v=dock-1">
+  <link rel="stylesheet" href="./style.css?v=dock-1">
 </head>
 <body>
+  <!-- 壁纸氛围层：液态玻璃主题在此透出色彩，其余主题按各自调色板淡化为底色 -->
+  <div class="wall" aria-hidden="true">
+    <div class="wall-blob wall-blob-a"></div>
+    <div class="wall-blob wall-blob-b"></div>
+    <div class="wall-blob wall-blob-c"></div>
+  </div>
+
   <div class="app-shell">
     <header class="topbar">
       <div class="brand-mark" aria-hidden="true">
         <img src="./brand-icon.jpg" alt="">
       </div>
       <div class="heading-copy">
-        <h1>应用刷新率</h1>
+        <h1>显示控制台</h1>
         <p class="heading-subtitle">PLF110 <span aria-hidden="true">·</span> lenluxue</p>
       </div>
       <div class="top-actions">
@@ -29,59 +38,225 @@
     </header>
 
     <main>
+      <!-- ============ 应用页 ============ -->
       <div class="tab-pane active" id="pane-apps">
-      <div class="readonly-banner" id="readonly-banner" hidden>
-        ColorOS 17 下为只读模式，刷新率由系统接管，这里只显示当前配置
-      </div>
-
-      <div class="reload-hint" id="reload-hint" hidden>
-        <span>配置已写入文件，需要重启显示服务才会生效</span>
-        <button class="reload-button" id="reload-button" type="button">重启显示服务</button>
-      </div>
-
-      <section class="status-strip" aria-label="配置状态">
-        <span class="status-light" id="status-light"></span>
-        <span id="connection-status">正在连接</span>
-      </section>
-
-      <div class="list-heading">
-        <div>
-          <h2>应用</h2>
-          <p><span id="app-count">--</span> 个已安装 <span class="count-divider">·</span> <span id="configured-count">--</span> 个手动设置</p>
+        <div class="readonly-banner" id="readonly-banner" hidden>
+          ColorOS 17 下为只读模式，刷新率由系统接管，这里只显示当前配置
         </div>
-      </div>
 
-      <section class="controls" aria-label="筛选应用">
-        <label class="search-box">
-          <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="10.8" cy="10.8" r="6.4" stroke="currentColor" stroke-width="1.8"/><path d="m16 16 4.2 4.2" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
-          <input id="search-input" type="search" autocomplete="off" placeholder="搜索应用或包名" aria-label="搜索应用或包名">
-        </label>
-        <div class="filter-tabs" role="tablist" aria-label="应用筛选，可长按左右滑动切换" data-active-filter="all" title="长按后左右滑动切换">
-          <button type="button" class="filter-tab is-active" role="tab" aria-selected="true" data-filter="all">全部</button>
-          <button type="button" class="filter-tab" role="tab" aria-selected="false" data-filter="configured">手动</button>
+        <div class="reload-hint" id="reload-hint" hidden>
+          <span>配置已写入文件，需要重启显示服务才会生效</span>
+          <button class="reload-button" id="reload-button" type="button">重启显示服务</button>
         </div>
-      </section>
 
-      <section class="app-list" id="app-list" aria-live="polite" aria-busy="true">
-        <div class="list-placeholder"><span class="spinner"></span><span>正在读取应用</span></div>
-      </section>
-      </div>
+        <section class="status-strip" aria-label="配置状态">
+          <span class="status-light" id="status-light"></span>
+          <span id="connection-status">正在连接</span>
+        </section>
 
-      <div class="tab-pane" id="pane-status">
-        <div class="list-heading"><h2>运行状态</h2><p>内核与框架读数</p></div>
-        <section class="stat-card">
-          <div class="tele-grid">
-            <div class="tele-cell"><div class="tele-label">链路</div><div class="tele-val" id="tele-rate">--</div></div>
-            <div class="tele-cell"><div class="tele-label">模式</div><div class="tele-val" id="tele-modes">--</div></div>
-            <div class="tele-cell"><div class="tele-label">枚举钩子</div><div class="tele-val" id="tele-enum">--</div></div>
-            <div class="tele-cell"><div class="tele-label">修正次数</div><div class="tele-val" id="tele-fixes">--</div></div>
-            <div class="tele-cell"><div class="tele-label">亮度请求</div><div class="tele-val" id="tele-req">--</div></div>
-            <div class="tele-cell"><div class="tele-label">亮度目标</div><div class="tele-val" id="tele-tgt">--</div></div>
+        <div class="list-heading">
+          <div>
+            <h2>应用</h2>
+            <p><span id="app-count">--</span> 个已安装 <span class="count-divider">·</span> <span id="configured-count">--</span> 个手动设置</p>
           </div>
-          <p class="tele-note" id="status-note">正在读取内核状态</p>
+        </div>
+
+        <section class="controls" aria-label="筛选应用">
+          <label class="search-box">
+            <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="10.8" cy="10.8" r="6.4" stroke="currentColor" stroke-width="1.8"/><path d="m16 16 4.2 4.2" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+            <input id="search-input" type="search" autocomplete="off" placeholder="搜索应用或包名" aria-label="搜索应用或包名">
+          </label>
+          <div class="filter-tabs" role="tablist" aria-label="应用筛选，可长按左右滑动切换" data-active-filter="all" title="长按后左右滑动切换">
+            <button type="button" class="filter-tab is-active" role="tab" aria-selected="true" data-filter="all">全部</button>
+            <button type="button" class="filter-tab" role="tab" aria-selected="false" data-filter="configured">手动</button>
+          </div>
+        </section>
+
+        <section class="app-list" id="app-list" aria-live="polite" aria-busy="true">
+          <div class="list-placeholder"><span class="spinner"></span><span>正在读取应用</span></div>
         </section>
       </div>
 
+      <!-- ============ 亮度页 ============ -->
+      <div class="tab-pane" id="pane-brightness">
+        <div class="list-heading">
+          <div>
+            <h2>亮度补偿</h2>
+            <p>144Hz 链路下的面板观感校准，热生效，无需重启</p>
+          </div>
+          <div class="worker-badge" id="br-worker-badge" data-state="offline">
+            <span class="worker-dot"></span><span id="br-worker-text">worker 检测中</span>
+          </div>
+        </div>
+
+        <section class="stat-card br-hero">
+          <div class="br-hero-copy">
+            <span class="br-label">全局增益</span>
+            <div class="br-value"><span id="br-gain">--</span><span class="br-unit">%</span></div>
+            <p class="br-note" id="br-gain-note">在 144Hz 下按此比例补偿面板亮度 · 100% 关闭衰减</p>
+          </div>
+          <div class="br-hero-side">
+            <div class="br-live" id="br-live-state" data-state="idle">
+              <span class="br-live-dot"></span>
+              <span id="br-live-text">等待读数</span>
+            </div>
+          </div>
+        </section>
+
+        <section class="stat-card">
+          <div class="about-sec">增益</div>
+          <input type="range" class="gain-slider" id="br-gain-slider" min="70" max="100" step="0.1" value="92" aria-label="亮度增益">
+          <div class="gain-ticks" aria-hidden="true">
+            <span>70</span><span>80</span><span>90</span><span>100</span>
+          </div>
+          <div class="preset-chips" role="group" aria-label="增益预设">
+            <button type="button" class="preset-chip" data-gain="88">更暗 88</button>
+            <button type="button" class="preset-chip is-active" data-gain="92">默认 92</button>
+            <button type="button" class="preset-chip" data-gain="96">更亮 96</button>
+          </div>
+        </section>
+
+        <section class="stat-card">
+          <div class="switch-row">
+            <div class="switch-copy">
+              <strong>内核同步</strong>
+              <span>由 KO 在显示链路内只补偿一次，避免用户态重复缩放</span>
+            </div>
+            <button type="button" class="switch" id="br-sync" role="switch" aria-checked="true" aria-label="内核同步">
+              <span class="switch-knob"></span>
+            </button>
+          </div>
+          <div class="switch-row">
+            <div class="switch-copy">
+              <strong>亮度曲线</strong>
+              <span>按亮度区间细分增益：暗部保黑位、亮部可加可减</span>
+            </div>
+            <button type="button" class="switch" id="br-curve-enable" role="switch" aria-checked="true" aria-label="亮度曲线">
+              <span class="switch-knob"></span>
+            </button>
+          </div>
+        </section>
+
+        <section class="stat-card curve-card" id="br-curve-card">
+          <div class="curve-head">
+            <div>
+              <div class="about-sec">增益曲线</div>
+              <p class="br-note">拖动圆点调整 · 横轴为系统亮度请求（2–3515），纵轴为增益</p>
+            </div>
+            <button type="button" class="text-button" id="br-curve-reset">重置曲线</button>
+          </div>
+          <svg class="curve-svg" id="br-curve-svg" viewBox="0 0 360 224" role="img" aria-label="亮度增益曲线编辑器"></svg>
+          <div class="curve-readouts" aria-hidden="false">
+            <div class="curve-readout"><span class="cr-label">拐点</span><span class="cr-value" id="br-curve-pivot">--</span></div>
+            <div class="curve-readout"><span class="cr-label">低段</span><span class="cr-value" id="br-curve-low">--</span></div>
+            <div class="curve-readout"><span class="cr-label">中段</span><span class="cr-value" id="br-curve-mid">--</span></div>
+            <div class="curve-readout"><span class="cr-label">高段</span><span class="cr-value" id="br-curve-high">--</span></div>
+          </div>
+          <div class="switch-row">
+            <div class="switch-copy">
+              <strong>低端额外压暗</strong>
+              <span>请求 ≤ 64 的暗场再压低，保护黑位层次</span>
+            </div>
+            <button type="button" class="switch" id="br-low-extra" role="switch" aria-checked="true" aria-label="低端额外压暗">
+              <span class="switch-knob"></span>
+            </button>
+          </div>
+          <div class="extra-row" id="br-high-extra-row">
+            <div class="switch-copy">
+              <strong>高端额外修正 <span class="cr-value" id="br-high-extra-value">+2.0</span></strong>
+              <span>请求 ≥ 3072 的亮部修正，0–5.0 个百分点</span>
+            </div>
+            <input type="range" class="gain-slider extra-slider" id="br-high-extra" min="0" max="5" step="0.1" value="2" aria-label="高端额外修正">
+          </div>
+        </section>
+
+        <section class="stat-card">
+          <div class="br-save-row">
+            <div class="br-save-copy">
+              <span class="br-dirty-dot" id="br-dirty-dot" hidden></span>
+              <span id="br-save-status">配置与内核一致</span>
+            </div>
+            <div class="br-save-actions">
+              <button type="button" class="secondary-button" id="br-default">恢复默认</button>
+              <button type="button" class="primary-button" id="br-save" disabled>
+                <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="m5 12.5 4.2 4.2L19 7" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+                保存
+              </button>
+            </div>
+          </div>
+          <p class="tele-note">写入 brightness.conf，补偿 worker 每秒热读，约 1 秒内生效；非法修改会保留上一份有效配置。</p>
+        </section>
+      </div>
+
+      <!-- ============ 状态页 ============ -->
+      <div class="tab-pane" id="pane-status">
+        <div class="list-heading">
+          <div>
+            <h2>运行状态</h2>
+            <p>刷新率四层链路与内核读数</p>
+          </div>
+        </div>
+
+        <section class="stat-card verdict-banner" id="verdict-banner" data-tone="wait">
+          <div class="verdict-mark" aria-hidden="true"><span class="spinner"></span></div>
+          <div class="verdict-copy">
+            <strong id="verdict-text">正在读取内核状态</strong>
+            <span id="verdict-sub">等待四层判定</span>
+          </div>
+        </section>
+
+        <section class="stat-card" id="layer-card">
+          <div class="about-sec">刷新率四层</div>
+          <div class="layer-list" id="layer-list">
+            <div class="layer-row" data-layer="xml_ceiling"><span class="layer-index">1</span><div class="layer-copy"><strong>配置上限</strong><span>原厂 XML 的 maxrefreshsettings</span></div><span class="layer-state" data-state="wait">--</span></div>
+            <div class="layer-row" data-layer="settings"><span class="layer-index">2</span><div class="layer-copy"><strong>设置数据库</strong><span>peak / user 全局上限</span></div><span class="layer-state" data-state="wait">--</span></div>
+            <div class="layer-row" data-layer="kernel"><span class="layer-index">3</span><div class="layer-copy"><strong>内核模式表</strong><span>DRM 模式表含 144</span></div><span class="layer-state" data-state="wait">--</span></div>
+            <div class="layer-row" data-layer="framework"><span class="layer-index">4</span><div class="layer-copy"><strong>框架枚举</strong><span>DisplayModeRecord 含 144</span></div><span class="layer-state" data-state="wait">--</span></div>
+          </div>
+        </section>
+
+        <section class="stat-card">
+          <div class="about-sec">内核链路</div>
+          <div class="tele-grid">
+            <div class="tele-cell"><div class="tele-label">安装状态</div><div class="tele-val" id="tele-installed">--</div></div>
+            <div class="tele-cell"><div class="tele-label">捕获 DSI</div><div class="tele-val" id="tele-captured">--</div></div>
+            <div class="tele-cell"><div class="tele-label">链路速率</div><div class="tele-val" id="tele-rate">--</div></div>
+            <div class="tele-cell"><div class="tele-label">模式表</div><div class="tele-val" id="tele-modes">--</div></div>
+            <div class="tele-cell"><div class="tele-label">枚举钩子</div><div class="tele-val" id="tele-enum">--</div></div>
+            <div class="tele-cell"><div class="tele-label">枚举修正</div><div class="tele-val" id="tele-fixes">--</div></div>
+            <div class="tele-cell"><div class="tele-label">指纹钩子</div><div class="tele-val" id="tele-ofp">--</div></div>
+            <div class="tele-cell"><div class="tele-label">指纹修正</div><div class="tele-val" id="tele-ofp-fixes">--</div></div>
+            <div class="tele-cell"><div class="tele-label">校验失败</div><div class="tele-val" id="tele-validation">--</div></div>
+          </div>
+          <p class="tele-note" id="status-note">正在读取内核状态</p>
+        </section>
+
+        <section class="stat-card">
+          <div class="about-sec">亮度链路</div>
+          <div class="tele-grid">
+            <div class="tele-cell"><div class="tele-label">同步</div><div class="tele-val" id="tele-br-enabled">--</div></div>
+            <div class="tele-cell"><div class="tele-label">live 钩子</div><div class="tele-val" id="tele-br-live">--</div></div>
+            <div class="tele-cell"><div class="tele-label">已修正</div><div class="tele-val" id="tele-br-fixed">--</div></div>
+            <div class="tele-cell"><div class="tele-label">原始请求</div><div class="tele-val" id="tele-req">--</div></div>
+            <div class="tele-cell"><div class="tele-label">补偿目标</div><div class="tele-val" id="tele-tgt">--</div></div>
+            <div class="tele-cell"><div class="tele-label">曲线</div><div class="tele-val" id="tele-br-curve">--</div></div>
+          </div>
+        </section>
+
+        <section class="stat-card">
+          <div class="about-sec">设备</div>
+          <div class="about-grid">
+            <div class="tele-cell"><div class="tele-label">机型</div><div class="tele-val about-val" id="about-device"></div></div>
+            <div class="tele-cell"><div class="tele-label">ColorOS</div><div class="tele-val about-val" id="about-coloros"></div></div>
+            <div class="tele-cell"><div class="tele-label">Android</div><div class="tele-val about-val" id="about-android"></div></div>
+            <div class="tele-cell about-wide"><div class="tele-label">构建</div><div class="tele-val about-val" id="about-build-id"></div></div>
+            <div class="tele-cell"><div class="tele-label">设置上限</div><div class="tele-val about-val" id="tele-peak"></div></div>
+            <div class="tele-cell"><div class="tele-label">设置菜单</div><div class="tele-val about-val" id="tele-menu"></div></div>
+          </div>
+        </section>
+      </div>
+
+      <!-- ============ 关于页 ============ -->
       <div class="tab-pane" id="pane-about">
         <div class="list-heading"><h2>关于</h2></div>
 
@@ -101,14 +276,30 @@
         </section>
 
         <section class="stat-card">
-          <div class="about-sec">功能</div>
-          <ul class="about-list">
-            <li>新增 144Hz 模式，沿用原厂时序与链路参数</li>
-            <li>ColorOS 原生接管刷新率调度，模块只补缺失档位</li>
-            <li>144Hz 下保留屏下指纹识别</li>
-            <li>支持 60 / 90 / 120 / 144 四档，按应用分配</li>
-            <li>开机守卫自动回滚，异常时退回原厂配置</li>
-          </ul>
+          <div class="about-sec">设计语言</div>
+          <p class="br-note">五套 UI 方向，选中即生效，跟随系统深浅色，选择保存在本机。</p>
+          <div class="theme-picker" id="theme-picker" role="radiogroup" aria-label="设计语言">
+            <button type="button" class="theme-chip" data-theme-id="md4" role="radio" aria-checked="true">
+              <span class="theme-swatch sw-md4" aria-hidden="true"><span class="sw-dot"></span><span class="sw-bar"></span></span>
+              <span class="theme-chip-copy"><strong>MD4 表现力</strong><span>立体色调 · 28px 圆角 · 灵动几何</span></span>
+            </button>
+            <button type="button" class="theme-chip" data-theme-id="glass" role="radio" aria-checked="false">
+              <span class="theme-swatch sw-glass" aria-hidden="true"><span class="sw-dot"></span><span class="sw-bar"></span></span>
+              <span class="theme-chip-copy"><strong>液态玻璃</strong><span>通透 · 壁纸氛围 · 胶囊悬浮</span></span>
+            </button>
+            <button type="button" class="theme-chip" data-theme-id="m3" role="radio" aria-checked="false">
+              <span class="theme-swatch sw-m3" aria-hidden="true"><span class="sw-dot"></span><span class="sw-bar"></span></span>
+              <span class="theme-chip-copy"><strong>Material 3</strong><span>中性克制 · 层级清楚 · 低阴影</span></span>
+            </button>
+            <button type="button" class="theme-chip" data-theme-id="miuix" role="radio" aria-checked="false">
+              <span class="theme-swatch sw-miuix" aria-hidden="true"><span class="sw-dot"></span><span class="sw-bar"></span></span>
+              <span class="theme-chip-copy"><strong>Miuix</strong><span>大圆角 · 高对比 · 实心强调</span></span>
+            </button>
+            <button type="button" class="theme-chip" data-theme-id="soft" role="radio" aria-checked="false">
+              <span class="theme-swatch sw-soft" aria-hidden="true"><span class="sw-dot"></span><span class="sw-bar"></span></span>
+              <span class="theme-chip-copy"><strong>Soft UI</strong><span>新拟态 · 柔光 · 按压凹陷</span></span>
+            </button>
+          </div>
         </section>
 
         <section class="stat-card">
@@ -118,6 +309,18 @@
             <button class="md-seg-opt" type="button" data-theme-mode="light" role="radio" aria-checked="false">浅色</button>
             <button class="md-seg-opt" type="button" data-theme-mode="dark" role="radio" aria-checked="false">深色</button>
           </div>
+        </section>
+
+        <section class="stat-card">
+          <div class="about-sec">功能</div>
+          <ul class="about-list">
+            <li>新增 144Hz 模式，沿用原厂时序与链路参数</li>
+            <li>ColorOS 原生接管刷新率调度，模块只补缺失档位</li>
+            <li>144Hz 下保留屏下指纹识别</li>
+            <li>支持 60 / 90 / 120 / 144 四档，按应用分配</li>
+            <li>亮度补偿：增益 + 曲线 + 内核同步，热生效</li>
+            <li>开机守卫自动回滚，异常时退回原厂配置</li>
+          </ul>
         </section>
 
         <section class="stat-card">
@@ -195,27 +398,39 @@
 
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
-  <nav class="md-navbar" id="navbar" aria-label="页面切换">
-    <div class="md-nav-pill" id="nav-pill"></div>
-    <button class="md-nav-item active" type="button" data-pane="apps" aria-selected="true">
-      <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="7" height="7" rx="2"/><rect x="13" y="4" width="7" height="7" rx="2"/><rect x="4" y="13" width="7" height="7" rx="2"/><rect x="13" y="13" width="7" height="7" rx="2"/></svg>
-      <span>应用</span>
+  <!-- scrub 底栏：长按抬起 → 拖动擦选 → 松手切换 -->
+  <nav class="dock" id="navbar" aria-label="页面切换">
+    <div class="dock-pill" id="nav-pill"></div>
+    <div class="dock-rail" aria-hidden="true"><div class="dock-rail-fill"></div></div>
+    <div class="dock-tooltip" id="dock-tooltip" hidden>
+      <span class="dock-tooltip-label"></span>
+      <span class="dock-tooltip-hint">松手切换</span>
+    </div>
+    <button class="dock-item active" type="button" data-pane="apps" aria-selected="true">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="3.5" width="7" height="7" rx="2"/><rect x="13.5" y="3.5" width="7" height="7" rx="2"/><rect x="3.5" y="13.5" width="7" height="7" rx="2"/><rect x="13.5" y="13.5" width="7" height="7" rx="2"/></svg>
+      <span class="dock-label">应用</span>
     </button>
-    <button class="md-nav-item" type="button" data-pane="status" aria-selected="false">
-      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 13h4l2.5-7 4 14L16 13h5v-2h-6.4l-1.4 4-4-14L6.6 11H3v2z"/></svg>
-      <span>状态</span>
+    <button class="dock-item" type="button" data-pane="brightness" aria-selected="false">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3.6"/><path d="M12 2.5v2.4M12 19.1v2.4M2.5 12h2.4M19.1 12h2.4M5 5l1.7 1.7M17.3 17.3 19 19M19 5l-1.7 1.7M6.7 17.3 5 19"/></svg>
+      <span class="dock-label">亮度</span>
     </button>
-    <button class="md-nav-item" type="button" data-pane="about" aria-selected="false">
-      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2a10 10 0 100 20 10 10 0 000-20zm1 15h-2v-6h2v6zm0-8h-2V7h2v2z"/></svg>
-      <span>关于</span>
+    <button class="dock-item" type="button" data-pane="status" aria-selected="false">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 13h4l2.5-7 4 14L16 13h5"/></svg>
+      <span class="dock-label">状态</span>
+    </button>
+    <button class="dock-item" type="button" data-pane="about" aria-selected="false">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 10.8V17"/><circle cx="12" cy="7.6" r="1.15"/></svg>
+      <span class="dock-label">关于</span>
     </button>
   </nav>
 
   <script src="./policy.js" defer></script>
-  <script src="./filter-gesture.js?v=glass-fit-1" defer></script>
-  <script src="./overlay-navigation.js?v=1" defer></script>
-  <script src="./app.js?v=ro-1" defer></script>
-  <script src="./spotlight.js?v=2" defer></script>
-  <script src="./tabs.js?v=5" defer></script>
+  <script src="./filter-gesture.js?v=dock-1" defer></script>
+  <script src="./overlay-navigation.js?v=dock-1" defer></script>
+  <script src="./app.js?v=dock-1" defer></script>
+  <script src="./spotlight.js?v=dock-1" defer></script>
+  <script src="./js/scrub-dock.js?v=dock-1" defer></script>
+  <script src="./tabs.js?v=dock-1" defer></script>
+  <script src="./js/brightness.js?v=dock-1" defer></script>
 </body>
 </html>
