@@ -64,26 +64,42 @@
     return `'${String(value).replace(/'/g, "'\\''")}'`;
   }
 
-  function execRoot(command) {
+  let execSeq = 0;
+
+  function execRoot(command, timeoutMs = 30000) {
     return new Promise((resolve, reject) => {
       if (!window.ksu || typeof window.ksu.exec !== 'function') {
         reject(new Error('未检测到 KernelSU WebUI 接口'));
         return;
       }
-      const callbackName = `plf110_exec_${Date.now()}_${Math.random().toString(36).slice(2)}`;
+      // 回调名唯一性：Date.now()+随机串已足够，另加计数器绝对防撞。
+      const callbackName = `plf110_exec_${Date.now()}_${++execSeq}_${Math.random().toString(36).slice(2)}`;
+      // 防护：桥接异常（从未回调 / 双回调）不能悬挂 Promise。
+      let settled = false;
+      const timer = window.setTimeout(() => {
+        if (settled) return;
+        settled = true;
+        try { delete window[callbackName]; } catch (_) {}
+        reject(new Error('root 命令执行超时'));
+      }, timeoutMs);
+      const settle = (fn, value) => {
+        if (settled) return;
+        settled = true;
+        window.clearTimeout(timer);
+        try { delete window[callbackName]; } catch (_) {}
+        fn(value);
+      };
       window[callbackName] = (errno, stdout, stderr) => {
-        delete window[callbackName];
         if (Number(errno) !== 0) {
-          reject(new Error((stderr || stdout || `root 命令退出码 ${errno}`).trim()));
+          settle(reject, new Error((stderr || stdout || `root 命令退出码 ${errno}`).trim()));
           return;
         }
-        resolve(stdout || '');
+        settle(resolve, stdout || '');
       };
       try {
         window.ksu.exec(command, '{}', callbackName);
       } catch (error) {
-        delete window[callbackName];
-        reject(error);
+        settle(reject, error);
       }
     });
   }
@@ -114,11 +130,21 @@
   }
 
   function loadPackages() {
-    if (!window.ksu || typeof window.ksu.listPackages !== 'function' || typeof window.ksu.getPackagesInfo !== 'function') {
+    // 兼容：主线上 ksu.listPackages/getPackagesInfo 挂在 window.ksu；
+    // 部分管理器变体（KSU-Next 等）挂在 window.pm（appkeep 已验证同款兼容）。
+    const pm = window.ksu?.listPackages && window.ksu?.getPackagesInfo ? window.ksu
+      : (window.pm?.listPackages && window.pm?.getPackagesInfo ? window.pm : null);
+    if (!pm) {
       throw new Error('当前管理器不支持读取应用信息，请更新 KernelSU Manager');
     }
-    const names = parsePackageList(window.ksu.listPackages('user'));
-    const infos = JSON.parse(window.ksu.getPackagesInfo(JSON.stringify(names)));
+    const names = parsePackageList(pm.listPackages('user'));
+    let infos = [];
+    try {
+      infos = JSON.parse(pm.getPackagesInfo(JSON.stringify(names)));
+    } catch (_) {
+      // 防护：变体管理器可能返回非 JSON（错误串/未实现），降级为无信息列表
+      infos = [];
+    }
     const byName = new Map();
     if (Array.isArray(infos)) {
       for (const info of infos) {
@@ -332,6 +358,9 @@
     document.documentElement.dataset.readonly = state.readonly ? '1' : '0';
     if (elements.readonlyBanner) elements.readonlyBanner.hidden = !state.readonly;
     elements.appList.classList.toggle('is-readonly', state.readonly);
+    // ColorOS 17 只读：禁用保存按钮，杜绝「保存显示成功但配置实际无效」的误导。
+    // (rate 选项的禁用由 openSheet 完成；取消按钮保持可用以免用户被困在 sheet 里。)
+    if (elements.saveButton) elements.saveButton.disabled = state.readonly;
   }
 
   function openSheet(app) {
@@ -414,6 +443,12 @@
   }
 
   async function saveRate() {
+    // 只读模式（ColorOS 17）直接拒绝：API 写文件成功但系统要重启才重载，
+    // 保存只会造成「显示成功、实际无效」的误导。
+    if (state.readonly) {
+      showToastMessage('ColorOS 17 只读模式：配置需重启显示服务才生效，已禁用保存');
+      return;
+    }
     if (!state.activeApp || !state.selectedRate) return;
     const app = state.activeApp;
     const savedRate = state.selectedRate;
@@ -552,18 +587,32 @@
 
   // Probe the device first: ColorOS 17 is read-only, and the list must not offer
   // a switch that silently does nothing.
+  // 防护：WebView 初始化早期 ksu 桥接可能尚未注入（addJavascriptInterface
+  // 在页面加载后异步注册）。首次失败在退避后重试，最多 INIT_RETRIES 次；
+  // 全部失败才进入错误态，避免应用页整体空白且永不恢复。
+  const INIT_RETRIES = 3;
+  const INIT_BACKOFF_MS = 700;
   (async () => {
-    try {
-      const info = await runApi('device');
-      const fields = {};
-      for (const line of String(info).split('\n')) {
-        const at = line.indexOf('=');
-        if (at > 0) fields[line.slice(0, at).trim()] = line.slice(at + 1).trim();
+    for (let attempt = 1; attempt <= INIT_RETRIES; attempt++) {
+      try {
+        const info = await runApi('device');
+        const fields = {};
+        for (const line of String(info).split('\n')) {
+          const at = line.indexOf('=');
+          if (at > 0) fields[line.slice(0, at).trim()] = line.slice(at + 1).trim();
+        }
+        state.coloros = fields.coloros || '';
+        state.readonly = fields.readonly === '1';
+        break;
+      } catch (error) {
+        if (attempt === INIT_RETRIES) {
+          state.readonly = false;
+          showToastMessage(`初始化失败：${error.message || '桥接未就绪'}（已重试 ${attempt} 次）`);
+          break;
+        }
+        // 桥接缺失时等待注入；命令级错误也允许重试，避免一次抖动拖垮整页。
+        await new Promise(resolve => window.setTimeout(resolve, INIT_BACKOFF_MS * attempt));
       }
-      state.coloros = fields.coloros || '';
-      state.readonly = fields.readonly === '1';
-    } catch (error) {
-      state.readonly = false;
     }
     applyReadonly();
     reload();

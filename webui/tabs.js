@@ -71,15 +71,36 @@
     });
   };
 
-  /** 从带日志前缀的输出里截出 JSON：取第一个 '{' 起解析 */
+  /** 从带日志前缀/ANSI 颜色码的输出里截出 JSON：取第一个 '{' 起解析 */
   function jsonFromCommand(raw) {
     if (!raw) return null;
-    const start = String(raw).indexOf('{');
+    // 防护：剥掉 ANSI 颜色/光标序列（action.sh 或 busybox 输出带色时不破坏解析），
+    // 并裁掉首个 '{' 之后闭合花括号外的尾部（如换行），JSON.parse 对尾随空白敏感。
+    const cleaned = String(raw).replace(/\x1b\[[0-9;?]*[ -\/]*[@-~]/g, '');
+    const start = cleaned.indexOf('{');
     if (start < 0) return null;
+    let depth = 0, inString = false, escape = false, end = -1;
+    for (let i = start; i < cleaned.length; i++) {
+      const ch = cleaned[i];
+      if (inString) {
+        if (escape) { escape = false; }
+        else if (ch === '\\') { escape = true; }
+        else if (ch === '"') { inString = false; }
+        continue;
+      }
+      if (ch === '"') { inString = true; }
+      else if (ch === '{') { depth++; }
+      else if (ch === '}') { depth--; if (depth === 0) { end = i + 1; break; } }
+    }
+    const candidate = end > 0 ? cleaned.slice(start, end) : cleaned.slice(start);
     try {
-      return JSON.parse(String(raw).slice(start));
+      return JSON.parse(candidate);
     } catch (e) {
-      return null;
+      try {
+        return JSON.parse(cleaned.slice(start));
+      } catch (e2) {
+        return null;
+      }
     }
   }
 
@@ -111,7 +132,7 @@
    * KernelSU Manager 约定：exec(command, '{}', callbackName)，
    * 回调以全局函数形式挂到 window 上，签名 (errno, stdout, stderr)。
    */
-  function execRoot(command) {
+  function execRoot(command, timeoutMs = 30000) {
     return new Promise((resolve, reject) => {
       const bridge = window.ksu;
       if (!bridge || typeof bridge.exec !== 'function') {
@@ -124,24 +145,32 @@
       const cleanup = () => {
         try { delete window[cbName]; } catch (e) { /* 忽略 */ }
       };
-      window[cbName] = (errno, stdout, stderr) => {
-        cleanup();
+      // 防护：桥接异常（从未回调 / 双回调）不能悬挂 Promise，
+      // 否则 refreshStatus 的 busy 会永久卡住、状态页停在「正在读取」。
+      const timer = setTimeout(() => {
         if (settled) return;
         settled = true;
+        cleanup();
+        reject(new Error('root 命令执行超时'));
+      }, timeoutMs);
+      const settle = (fn, value) => {
+        if (settled) return;
+        settled = true;
+        clearTimeout(timer);
+        cleanup();
+        fn(value);
+      };
+      window[cbName] = (errno, stdout, stderr) => {
         if (Number(errno) !== 0) {
-          reject(new Error(stderr || ('命令退出码 ' + errno)));
+          settle(reject, new Error(stderr || ('命令退出码 ' + errno)));
         } else {
-          resolve(stdout || '');
+          settle(resolve, stdout || '');
         }
       };
       try {
         bridge.exec(command, '{}', cbName);
       } catch (error) {
-        cleanup();
-        if (!settled) {
-          settled = true;
-          reject(error);
-        }
+        settle(reject, error);
       }
     });
   }
@@ -307,6 +336,7 @@
     stopPolling();
     pollTimer = setInterval(() => {
       if (current !== 'status') return; // 双保险：非状态页不请求
+      if (document.hidden) return;      // 防护：WebView 后台化时不打 root 调用
       refreshStatus();
     }, POLL_MS);
   }
@@ -468,6 +498,12 @@
   requestAnimationFrame(() => requestAnimationFrame(() => {
     refreshStatus();
   }));
+
+  // 防护：回到前台且正停留在状态页时立刻强制刷新一次，
+  // 覆盖后台期间被跳过轮询造成的读数陈旧。
+  document.addEventListener('visibilitychange', () => {
+    if (!document.hidden && current === 'status') refreshStatus(true);
+  });
 
   // 对外导出（保留旧接口兼容；app.js 不需要，但其他脚本可能引用）
   window.PlfTabs = { select, refreshStatus };

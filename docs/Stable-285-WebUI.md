@@ -11,7 +11,7 @@
 ```text
 webui/
 ├── index.html          页面结构（四页 + 底栏 + 弹层）
-├── style.css           样式入口：仅 @import 聚合（保留旧引用路径）
+├── style.css           兼容保留文件（不再参与加载；资源由 <link> 直连）
 ├── css/
 │   ├── themes.css      10 套配色变量（5 主题 × 亮/暗）+ 壁纸氛围层 + 降级
 │   ├── base.css        基础组件：顶栏、卡片、遥测网格、按钮、主题选择器
@@ -31,6 +31,9 @@ webui/
 │   └── brightness.js   【新增】亮度补偿编辑器与校验
 └── api.sh              【扩展】追加 brightness-get / brightness-set / live
 ```
+
+index.html 以 `<link>` 直连 css/ 下七个文件（无 `@import`、无 `?v=` 参数，
+与同设备验证可用的 AppKeep WebUI 结构一致），加载顺序即依赖顺序。
 
 ## 五套设计语言
 

@@ -6,9 +6,16 @@
   <meta name="theme-color" content="#f4f5fb" media="(prefers-color-scheme: light)">
   <meta name="theme-color" content="#101018" media="(prefers-color-scheme: dark)">
   <title>PLF110 · 显示控制台</title>
-  <!-- themes.css 提前直连：保证主题变量在首帧可用，避免 @import 串行加载的 FOUC -->
-  <link rel="stylesheet" href="./css/themes.css?v=dock-1">
-  <link rel="stylesheet" href="./style.css?v=dock-1">
+  <!-- 全部 CSS 以 <link> 直连（appkeep 同款结构，KernelSU WebView 已验证）：
+       顺序即依赖顺序：主题变量 → 基础 → 各页 → 底栏 → 弹层。
+       不用 @import、不带 ?v= 查询参数。style.css 保留为兼容聚合入口，不再引用。 -->
+  <link rel="stylesheet" href="css/themes.css">
+  <link rel="stylesheet" href="css/base.css">
+  <link rel="stylesheet" href="css/apps.css">
+  <link rel="stylesheet" href="css/brightness.css">
+  <link rel="stylesheet" href="css/status.css">
+  <link rel="stylesheet" href="css/dock.css">
+  <link rel="stylesheet" href="css/overlay.css">
 </head>
 <body>
   <!-- 壁纸氛围层：液态玻璃主题在此透出色彩，其余主题按各自调色板淡化为底色 -->
@@ -424,13 +431,13 @@
     </button>
   </nav>
 
-  <script src="./policy.js" defer></script>
-  <script src="./filter-gesture.js?v=dock-1" defer></script>
-  <script src="./overlay-navigation.js?v=dock-1" defer></script>
-  <script src="./app.js?v=dock-1" defer></script>
-  <script src="./spotlight.js?v=dock-1" defer></script>
-  <script src="./js/scrub-dock.js?v=dock-1" defer></script>
-  <script src="./tabs.js?v=dock-1" defer></script>
-  <script src="./js/brightness.js?v=dock-1" defer></script>
+  <script src="policy.js" defer></script>
+  <script src="filter-gesture.js" defer></script>
+  <script src="overlay-navigation.js" defer></script>
+  <script src="app.js" defer></script>
+  <script src="spotlight.js" defer></script>
+  <script src="js/scrub-dock.js" defer></script>
+  <script src="tabs.js" defer></script>
+  <script src="js/brightness.js" defer></script>
 </body>
 </html>

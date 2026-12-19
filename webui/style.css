@@ -1,23 +1,8 @@
 /* SPDX-License-Identifier: GPL-2.0-only */
-/* PLF110 Display Overclock · WebUI 样式入口
+/* PLF110 Display Overclock · WebUI 样式入口（兼容保留文件）
  *
- * 本文件只做聚合：所有真实样式按主题/职责拆在 css/ 下。
- * 旧版 style.css 的单文件内容已迁移并重写，保留此文件名
- * 以保证 webui/index.html 的引用与发行包 webroot/ 结构不变。
- *
- * themes.css 由 index.html 以显式 <link> 提前加载（主题变量首帧可用，
- * 避免 @import 串行加载的 FOUC），这里不再重复导入。
- *
- * z-index 约定：
- *   .wall      0   壁纸氛围层
- *   .app-shell 1   内容层
- *   .dock     90   底部 scrub 导航
- *   sheet/dialog 100
- *   .toast   120
+ * index.html 现在以 <link> 直连 css/ 下的七个文件（与 AppKeep 同款结构，
+ * KernelSU WebView 已验证可用），不再经过本文件。
+ * 本文件保留仅为向后兼容旧引用；任何旧宿主若加载它，也只会得到一条
+ * 说明注释而不会破坏布局（真正的样式在 css/ 里直连加载）。
  */
-@import url("./css/base.css");
-@import url("./css/apps.css");
-@import url("./css/brightness.css");
-@import url("./css/status.css");
-@import url("./css/dock.css");
-@import url("./css/overlay.css");

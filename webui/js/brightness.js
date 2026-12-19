@@ -128,26 +128,40 @@
     return `'${String(value).replace(/'/g, "'\\''")}'`;
   }
 
-  function execRoot(command) {
+  let execSeq = 0;
+  function execRoot(command, timeoutMs = 30000) {
     return new Promise((resolve, reject) => {
       if (!window.ksu || typeof window.ksu.exec !== 'function') {
         reject(new Error('未检测到 KernelSU WebUI 接口'));
         return;
       }
-      const callbackName = `plf110_brightness_${Date.now()}_${Math.random().toString(36).slice(2)}`;
+      const callbackName = `plf110_brightness_${Date.now()}_${++execSeq}_${Math.random().toString(36).slice(2)}`;
+      // 防护：桥接异常（从未回调 / 双回调）不能悬挂 Promise。
+      let settled = false;
+      const timer = window.setTimeout(() => {
+        if (settled) return;
+        settled = true;
+        try { delete window[callbackName]; } catch (_) {}
+        reject(new Error('root 命令执行超时'));
+      }, timeoutMs);
+      const settle = (fn, value) => {
+        if (settled) return;
+        settled = true;
+        window.clearTimeout(timer);
+        try { delete window[callbackName]; } catch (_) {}
+        fn(value);
+      };
       window[callbackName] = (errno, stdout, stderr) => {
-        delete window[callbackName];
         if (Number(errno) !== 0) {
-          reject(new Error((stderr || stdout || `root 命令退出码 ${errno}`).trim()));
+          settle(reject, new Error((stderr || stdout || `root 命令退出码 ${errno}`).trim()));
           return;
         }
-        resolve(stdout || '');
+        settle(resolve, stdout || '');
       };
       try {
         window.ksu.exec(command, '{}', callbackName);
       } catch (error) {
-        delete window[callbackName];
-        reject(error);
+        settle(reject, error);
       }
     });
   }
@@ -299,11 +313,18 @@
     els.saveStatus.textContent = model.dirty ? '有未保存的修改' : state.cleanStatus;
   }
 
-  // 增益区：数值、滑杆、--fill、预设 chip
+  // 增益区：数值、滑杆、--fill、预设 chip。
+  // 修复：--fill 之前只在 input/初始化 render 后由本函数写入，但 CSS 默认 50%、
+  // HTML value=92（对应 73.3%）——首帧出现「thumb 在 92、填充停在 50%」的错位。
+  // 同时维护高端额外修正滑杆的填充（修复前始终停在默认 50%）。
   function renderGain() {
     els.gain.textContent = fmtGain(model.gain);
     els.gainSlider.value = model.gain;
     els.gainSlider.style.setProperty('--fill', `${fillPct(model.gain)}%`);
+    if (els.highExtra) {
+      els.highExtra.value = round1(model.curve.highExtra);
+      els.highExtra.style.setProperty('--fill', `${model.curve.highExtra / 5 * 100}%`);
+    }
     renderChips();
   }
 
@@ -463,7 +484,6 @@
     setSwitch(els.curveEnable, model.curveEnabled);
     setSwitch(els.lowExtra, model.curve.lowExtra === 1);
     els.curveCard.hidden = !model.curveEnabled; // 曲线关闭时隐藏卡片
-    els.highExtra.value = round1(model.curve.highExtra);
     renderReadouts();
     renderCurve();
     renderNote();
@@ -523,12 +543,13 @@
       markDirty();
     });
 
-    // 高端额外修正：0–5.0 步进 0.1，显示 +x.x
+    // 高端额外修正：0–5.0 步进 0.1，显示 +x.x；同步 --fill 保持填充与 thumb 一致
     els.highExtra.addEventListener('input', () => {
       const v = parseFloat(els.highExtra.value);
       if (!Number.isFinite(v)) return;
       model.curve.highExtra = round1(clamp(v, 0, 5));
       els.highExtraValue.textContent = fmtExtra(model.curve.highExtra);
+      els.highExtra.style.setProperty('--fill', `${model.curve.highExtra / 5 * 100}%`);
       markDirty();
     });
 
@@ -589,21 +610,30 @@
         const at = line.indexOf('=');
         if (at > 0) fields[line.slice(0, at).trim()] = line.slice(at + 1).trim();
       }
-      // 关键字段缺失/非法视为读取失败
-      const gain = parseFloat(fields.gain);
-      if (!('gain' in fields) || !gainValid(gain)) throw new Error('后端返回的增益数据无效');
-      model.gain = round1(gain);
+      // 修复：api.sh 在 conf 不存在时返回 '-'（worker 不在 / 模块未写入）。
+      // '-' 或缺字段视为「后端无配置数据」，保留当前模型（初始为默认值），
+      // 不抛错、不覆盖编辑值；badge 由 worker/live 字段如实降级。
+      const gainRaw = fields.gain;
+      const gain = parseFloat(gainRaw);
+      const gainMissing = gainRaw === undefined || gainRaw === null || gainRaw === '' || gainRaw === '-';
+      if (!gainMissing) {
+        if (!gainValid(gain)) throw new Error('后端返回的增益数据无效');
+        model.gain = round1(gain);
+      }
       if (fields.sync === '1') model.sync = 1;
       else if (fields.sync === '0') model.sync = 0;
+      // '-' 时同样保留现有 sync
       const parsed = parseCurveStr(fields.curve);
       if (parsed) {
         model.curveEnabled = parsed.enabled;
         model.curve = parsed.curve;
-      } else {
+      } else if (fields.curve && fields.curve !== '-') {
         // 曲线字段畸形：回退为关闭 + 默认值，靠 valid 徽标提示内核侧状态
         model.curveEnabled = false;
         model.curve = defaultCurve();
       }
+      // 修复：'-' 或缺字段（worker 不在 / conf 不存在）表示后端无曲线数据，
+      // 不应覆盖为“关闭”并抹掉当前编辑值，而是保留模型现状（初始即默认值）。
       model.gainScale = parseInt(fields.gain_scale, 10) || 10;
       state.lastValid = fields.valid === '1';
       if (state.lastValid) state.invalidNotified = false;
