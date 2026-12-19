@@ -197,6 +197,7 @@
 /* ===== 5. 应用图标 ===== */
 
 .app-icon {
+  position: relative; /* img 绝对定位盖在 fallback svg 上 */
   display: flex;
   width: 40px;
   height: 40px;
@@ -210,13 +211,21 @@
 }
 .app-icon svg { width: 22px; height: 22px; }
 .app-icon img {
-  display: none; /* 图标跨进程加载，成功后 .has-image 才显示 */
+  /* 不依赖 load 事件：img 默认显示并盖住 fallback svg（position 覆盖）。
+     ksu://icon/ 自定义 scheme 的图片在部分 WebView 不派发 load，
+     旧方案 display:none + .has-image 会导致图标永远空白。 */
+  position: absolute;
+  inset: 0;
   width: 100%;
   height: 100%;
   object-fit: cover;
+  display: block;
+}
+/* 需要 position 基准 */
+.app-icon {
+  position: relative;
 }
 .app-icon.has-image svg { display: none; }
-.app-icon.has-image img { display: block; }
 
 
 /* ===== 6. 应用文本区 ===== */

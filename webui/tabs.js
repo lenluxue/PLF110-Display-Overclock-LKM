@@ -293,13 +293,13 @@
         setText('verdict-sub', data.verdict);
       }
 
-      // ---- 设备区（状态页）----
+      // ---- 设备区（状态页 + 关于页，均有重复 id，统一 setTextAll）----
       const device = data.device || {};
       const deviceName = device.model && device.model !== 'unknown' ? device.model : device.device;
       setTextAll('#about-device', deviceName || 'PLF110');
-      setText('about-coloros', device.coloros);
-      setText('about-android', device.android);
-      setText('about-build-id', device.build);
+      setTextAll('#about-coloros', device.coloros);
+      setTextAll('#about-android', device.android);
+      setTextAll('#about-build-id', device.build);
       setText('tele-peak', s.peak);
       setText('tele-menu', o.settings_menu);
       // ---- 关于页 · 设备与环境卡片 ----
