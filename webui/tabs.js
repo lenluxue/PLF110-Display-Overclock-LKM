@@ -302,6 +302,10 @@
       setText('about-build-id', device.build);
       setText('tele-peak', s.peak);
       setText('tele-menu', o.settings_menu);
+      // ---- 关于页 · 设备与环境卡片 ----
+      setText('about-model', deviceName || 'PLF110');
+      setText('about-peak', s.peak);
+      setText('about-menu', o.settings_menu);
 
       // ---- 关于页 ----
       const mod = data.module || {};

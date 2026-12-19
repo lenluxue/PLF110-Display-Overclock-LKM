@@ -362,9 +362,9 @@
         clearGesture(current); // 短按：不 commit，让原生 click 走
         return;
       }
-      current.lastX = event.clientX;
       if (event.cancelable) event.preventDefault();
-      preselect(indexAtX(current.lastX)); // 松手位置定最终目标（未变化不重复通知）
+      // 用「最后拖动的 target」提交，不用松手位置重新计算：
+      // 手指抬起瞬间的轻微回移不该把目标退回上一页。
       const pane = paneOf(items[current.target]);
       vibrate(10);
       try {

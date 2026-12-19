@@ -119,7 +119,6 @@
     invalidNotified: false, // valid=0 的 toast 只提示一次
     toastTimer: null,
   };
-  let dragging = null; // { key: 'left' | 'mid' | 'right' }
   let dots = null; // 三个持久拖点（拖动期间不重建，避免指针捕获丢失）
 
   /* ===================== ksu 桥接（私有副本，与 app.js 同模式） ===================== */
@@ -373,9 +372,11 @@
       dot.setAttribute('fill', '#6c8cff');
       dot.setAttribute('stroke', '#ffffff');
       dot.setAttribute('stroke-width', '2');
+      dot.dataset.dragKey = key; // 容器级拖拽用：move/up 在 svg 上，靠它路由
       els.curveSvg.append(dot);
       bindDrag(dot, key);
     }
+    bindContainerDrag();
   }
 
   function updateDots() {
@@ -424,33 +425,41 @@
     updateDots();
   }
 
-  /* ---------- 拖拽（PointerEvent；不支持则跳过绑定，点仍显示） ---------- */
+  /* ---------- 拖拽（PointerEvent；不支持则跳过绑定，点仍显示） ----------
+     注意：SVG 子元素的 touch-action 与 setPointerCapture 在部分 WebView 上
+     不可靠（捕获失败后手指移出 r=8 圆点即断流）。改为容器级监听：
+     move/up 绑在 svg 容器上，按下 dot 只记录拖拽目标，全程不会断。 */
+
+  let dragDot = null;
 
   function bindDrag(dot, key) {
     if (!window.PointerEvent) return;
-    dot.style.touchAction = 'none'; // 拖拽期间禁止页面滚动抢占
     dot.addEventListener('pointerdown', (event) => {
       event.preventDefault();
-      dragging = { key };
+      dragDot = dot;
       dot.classList.add('is-dragging');
-      try { dot.setPointerCapture(event.pointerId); } catch (_) { /* 忽略 */ }
     });
-    dot.addEventListener('pointermove', (event) => {
-      if (!dragging || dragging.key !== key) return;
-      const point = svgPoint(els.curveSvg, event.clientX, event.clientY);
+  }
+
+  function bindContainerDrag() {
+    if (!window.PointerEvent) return;
+    const svg = els.curveSvg;
+    svg.addEventListener('pointermove', (event) => {
+      if (!dragDot) return;
+      if (event.cancelable) event.preventDefault();
+      const point = svgPoint(svg, event.clientX, event.clientY);
       if (!point) return;
-      applyDrag(key, point.x, point.y);
+      applyDrag(dragDot.dataset.dragKey, point.x, point.y);
     });
     const finish = (event) => {
-      if (!dragging || dragging.key !== key) return;
-      dragging = null;
-      dot.classList.remove('is-dragging');
-      try {
-        if (dot.hasPointerCapture && dot.hasPointerCapture(event.pointerId)) dot.releasePointerCapture(event.pointerId);
-      } catch (_) { /* 忽略 */ }
+      if (!dragDot) return;
+      dragDot.classList.remove('is-dragging');
+      dragDot = null;
+      if (event.cancelable) event.preventDefault();
     };
-    dot.addEventListener('pointerup', finish);
-    dot.addEventListener('pointercancel', finish);
+    svg.addEventListener('pointerup', finish);
+    svg.addEventListener('pointercancel', finish);
+    svg.addEventListener('lostpointercapture', finish);
   }
 
   // 拖拽语义：left/right 只调 y（left 上限 = mid，right 下限 = mid）；

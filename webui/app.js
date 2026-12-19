@@ -196,7 +196,9 @@
     wrapper.innerHTML = fallbackIcon;
     const image = document.createElement('img');
     image.alt = '';
-    image.loading = 'lazy';
+    // KernelSU WebView 对 loading=lazy 的 ksu://icon/ 图片不派发 load 事件，
+    // 图标会永远空白。去掉 lazy，靠 IntersectionObserver 控制实际加载时机；
+    // 失败/超时都回退为占位图标。
     image.decoding = 'async';
     image.addEventListener('load', () => { wrapper.classList.add('has-image'); }, { once: true });
     image.addEventListener('error', () => { image.remove(); }, { once: true });
