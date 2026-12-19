@@ -89,6 +89,16 @@ button {
   padding: 0 16px;
 }
 
+/* ==================== 2b. 页签容器 ==================== */
+/* 四页（应用/亮度/状态/关于）分页切换：只有 .active 的 pane 显示。
+   规则与旧版 style.css（284）一致；tabs.js 切换 .active 类。 */
+.tab-pane {
+  display: none;
+}
+.tab-pane.active {
+  display: block;
+}
+
 /* ==================== 3. 顶栏 ==================== */
 
 .topbar {
