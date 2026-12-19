@@ -8,7 +8,8 @@
 - 底部导航改为悬浮 scrub 底栏：长按抬起后左右拖动擦选切页，激活图标 1.24×、兄弟压暗、进度轨、图标+标签气泡与触觉反馈；短按直接切页，不支持 PointerEvent 的宿主自动降级。
 - 新增亮度补偿页：增益滑杆（70–100，步进 0.1）、内核同步开关、曲线 SVG 编辑器（拐点/低中高三段/低端压暗/高端修正），校验与内核 `brightness_gain.h`/`brightness_config.h` 逐条一致，保存后 worker 热读生效。
 - `api.sh` 新增 `brightness-get` / `brightness-set` / `live` 命令；状态页扩展四层链路判定、内核/亮度链路与设备遥测，进入页面每 5 秒轮询。
-- 样式拆分 `webui/css/`（themes/base/apps/brightness/status/dock/overlay），`style.css` 保留为聚合入口；新增 `webui/js/scrub-dock.js`、`webui/js/brightness.js`。KO、worker 与启动流程不变。
+- 样式拆分 `webui/css/`（themes/base/apps/brightness/status/dock/overlay）+ 直连加载；新增 `webui/js/scrub-dock.js`、`webui/js/brightness.js`。KO、worker 与启动流程不变。
+- 真机体验后修复：卡片改 accent 色染渐变 + inset 高光 + 双层阴影（对齐同机 AppKeep 质量）；底栏加长按进度轨与邻近分层、tooltip 带图标、松手按最后拖动提交；补回分页规则；刷新率弹层 auto 默认值改副标签防折行；滑杆方角与触控区修正；曲线拖拽改容器级监听；应用图标去 lazy 加载；非 glass 主题关闭 backdrop-filter 与无回弹缓动降低底栏卡顿；桥接加 30s 超时/防双回调/初始化重试；只读模式真正禁存；后台轮询暂停。
 
 ## [1.12.2-Stable-284] - 2026-12-06
 

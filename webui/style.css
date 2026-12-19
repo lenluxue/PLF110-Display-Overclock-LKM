@@ -1,8 +1,0 @@
-/* SPDX-License-Identifier: GPL-2.0-only */
-/* PLF110 Display Overclock · WebUI 样式入口（兼容保留文件）
- *
- * index.html 现在以 <link> 直连 css/ 下的七个文件（与 AppKeep 同款结构，
- * KernelSU WebView 已验证可用），不再经过本文件。
- * 本文件保留仅为向后兼容旧引用；任何旧宿主若加载它，也只会得到一条
- * 说明注释而不会破坏布局（真正的样式在 css/ 里直连加载）。
- */
