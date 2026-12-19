@@ -340,11 +340,17 @@
       const label = document.createElement('span');
       label.className = 'rate-option-label';
       const policy = state.activeApp ? PlfPolicies.describe(state.policyData, state.activeApp.packageName) : null;
-      label.textContent = option.value === 'auto' && policy ? `自动（${policy.defaultLabel}）` : option.label;
+      // auto 的默认值不再塞进主文案（长文案在 5 列窄格里折成多行，
+      // 按钮变成「雷霆大回车」）；改为独立小字副标签，主标签单行。
+      label.textContent = option.label;
+      const sub = document.createElement('span');
+      sub.className = 'rate-option-sub';
+      sub.textContent = option.value === 'auto' && policy ? policy.defaultLabel : '';
+      if (option.value !== 'auto') sub.hidden = true;
       const indicator = document.createElement('span');
       indicator.className = 'radio-indicator';
       indicator.setAttribute('aria-hidden', 'true');
-      button.append(label, indicator);
+      button.append(label, sub, indicator);
       button.addEventListener('click', () => {
         state.selectedRate = option.value;
         renderRateOptions();
