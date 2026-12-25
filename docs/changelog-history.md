@@ -4,9 +4,9 @@
 
 ## [1.12.2-Stable-289] - 2026-12-26
 
-- 保留用户自定义 `module.prop` 描述与 `updateJson`；沿用原有 1.12.2 版本系列并将 `versionCode` 提升至 289。
-- 原 288 未填写 `updateJson` 的用户须手动覆盖安装一次；安装确认继续使用音量键。
-- 保留原包中的 KO、开机注入和刷新率策略；289 的安装器名称明确显示为 Stable-289。[安装与回退](../README_COMPAT_CN.md)
+- 保留用户自定义的 `module.prop` 描述和 `updateJson`；沿用 1.12.2 版本系列，`versionCode=289`。
+- 发行包命名与前几版一致：`PLF110 144Hz v1.12.2 Stable 289.zip`。安装提示显示 Stable-289，安装时仍需音量键确认。
+- 相对用户提供的 288 包，仅将安装提示中的 288 更新为 289，并将 `module.prop` 的 version/versionCode 更新为 289；KO、启动逻辑和其他包内容保留。原版 288 若无 `updateJson`，需手动覆盖安装一次。SHA-256：`afaac078d76b566348bb9407596c32808aded274240dd0ab7935923a0585aa18`。[安装与回退](../README_COMPAT_CN.md)
 
 ## [1.12.2-Stable-288] - 2026-12-25
 
