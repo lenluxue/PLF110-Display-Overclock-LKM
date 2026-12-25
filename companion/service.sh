@@ -9,7 +9,6 @@ GUARD_PENDING="$GUARD_DIR/policy.pending"
 GUARD_LASTGOOD="$GUARD_DIR/refresh_rate_config.lastgood.xml"
 GUARD_EVENTS="$GUARD_DIR/events.log"
 SMART_CONFIG_TARGET=/data/system/refresh_rate_config.xml
-HWC_RELOAD_DISABLED="$STATE_DIR/hwc_reload.disabled"
 SETTINGS_STATE="$STATE_DIR/refresh_settings.original"
 CAPTURE_DIR=/data/local/tmp/plf110-capture
 CAPTURE_RETENTION_HOURS=24
@@ -39,6 +38,10 @@ mkdir -p /data/adb
 rotate_log
 exec >>"$LOG" 2>&1
 echo "[$(date '+%F %T')] service start (async)"
+. "$MODDIR/display-compat.sh" || exit 1
+PROFILE=$(plf_profile)
+[ ! -e "$MODDIR/disable" ] && [ ! -e "$MODDIR/remove" ] || exit 0
+case "$PROFILE" in legacy|early200) ;; *) echo 'unsupported PLF110 kernel; stopped'; exit 0 ;; esac
 
 snapshot_runtime() {
     label=$1
@@ -85,8 +88,7 @@ start_capture_cleanup() {
 }
 
 display_has_144() {
-    dumpsys display 2>/dev/null |
-        grep -Eq 'fps=144\.|supportedRefreshRates.*144\.'
+    plf_has_144 "$(plf_internal_rates)"
 }
 
 wait_for_display_ready() {
@@ -301,21 +303,11 @@ accept_policy_after_boot() {
 }
 
 restart_vendor_hwc_after_boot() {
+    plf_can_reload_hwc || { echo 'HWC reload not allowed'; return 0; }
     boot_marker="$STATE_DIR/hwc_restart.$BOOT_ID"
     if [ -e "$boot_marker" ]; then
         echo "[$(date '+%F %T')] vendor HWC restart already done for boot=$BOOT_ID"
         return 0
-    fi
-    if ! pidof surfaceflinger >/dev/null 2>&1; then
-        echo "[$(date '+%F %T')] SurfaceFlinger missing; skipped vendor HWC restart"
-        return 0
-    fi
-    if [ "$(getprop init.svc.vendor.hwcomposer-3-2)" != running ]; then
-        echo "[$(date '+%F %T')] vendor HWC service not running; skipped vendor HWC restart"
-        return 0
-    fi
-    if [ -e "$HWC_RELOAD_DISABLED" ]; then
-        echo "[$(date '+%F %T')] $HWC_RELOAD_DISABLED present; forcing restart anyway"
     fi
     mkdir -p "$STATE_DIR"
     : > "$boot_marker"
@@ -325,7 +317,7 @@ restart_vendor_hwc_after_boot() {
     setprop ctl.restart vendor.hwcomposer-3-2
     echo "[$(date '+%F %T')] vendor HWC restart rc=$? sf_pid=$(pidof surfaceflinger 2>/dev/null | tr ' ' ',')"
     sleep 10
-    echo "[$(date '+%F %T')] framework refresh rates after HWC restart: $(dumpsys display 2>/dev/null | grep -o 'fps=[0-9.]*' | sort -u | tr '\n' ',')"
+    echo "[$(date '+%F %T')] framework refresh rates after HWC restart: $(plf_internal_rates | tr '\n' ',')"
     if display_has_144; then
         echo "[$(date '+%F %T')] framework sees 144Hz after HWC restart"
     else
@@ -350,15 +342,23 @@ start_brightness_compensation() {
 
 post_boot_display_check() {
     if ! wait_for_display_ready 180; then
-        echo "[$(date '+%F %T')] display-ready state not seen within 180s; boot guard will roll back on next boot"
+        echo "[$(date '+%F %T')] display-ready state not seen within 180s; stopping post-boot checks"
+        return 0
+    fi
+    plf_read_display
+    rates=$internal_rates
+    echo "[$(date '+%F %T')] internal mode records: $(printf '%s' "$rates" | tr '\n' ',')"
+    if [ "$PROFILE" = early200 ]; then
+        echo "early200: framework default=$render_default peak=$render_peak default_vote=$render_vote active_hz=$active_hz"
+        echo "early200: kernel=$(cat "$PLF_PARAMS/status" 2>/dev/null)"
+        if plf_has_144 "$rates"; then echo 'early200: internal 144 enumerated'
+        else echo 'early200: internal 144 not found; no restart'; fi
         return 0
     fi
     accept_policy_after_boot
     raise_global_refresh_ceiling
     maintain_global_refresh_ceiling &
     echo "[$(date '+%F %T')] global refresh ceiling maintenance scheduled"
-
-    echo "[$(date '+%F %T')] framework refresh rates: $(dumpsys display 2>/dev/null | grep -o 'fps=[0-9.]*' | sort -u | tr '\n' ',')"
     restart_vendor_hwc_after_boot
     start_brightness_compensation
 }
@@ -404,6 +404,7 @@ start_display_oc() {
             ;;
         *)
             echo "[$(date '+%F %T')] install verification failed"
+            return 1
             ;;
     esac
 
@@ -411,12 +412,13 @@ start_display_oc() {
     echo "[$(date '+%F %T')] worker done"
 }
 
+if [ "$PROFILE" = early200 ]; then
+    post_boot_display_check &
+    echo 'early200: diagnostics only; no late injection, HWC restart or policy workers'
+    exit 0
+fi
 start_capture_cleanup
 start_display_oc &
-echo "[$(date '+%F %T')] service worker launched"
-
 maintain_app_request_respect &
-echo "[$(date '+%F %T')] app request watchdog launched"
-
-echo "[$(date '+%F %T')] ColorOS owns refresh policy; only the app request watchdog runs"
+echo 'legacy: display and app-request workers launched'
 exit 0

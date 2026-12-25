@@ -213,8 +213,8 @@
       const value = layers ? layers[name] : undefined;
       const ok = value === 'ok';
       if (ref.state) {
-        ref.state.dataset.state = ok ? 'ok' : 'bad';
-        ref.state.textContent = ok ? '就绪' : '未过';
+        ref.state.dataset.state = value === 'stock' ? 'wait' : ok ? 'ok' : 'bad';
+        ref.state.textContent = value === 'stock' ? '未改写' : ok ? '就绪' : '未过';
       }
       if (!ref.span) return;
       if (name === 'settings') {
@@ -283,7 +283,16 @@
       const layerValues = data.layers || {};
       const allOk = ['xml_ceiling', 'settings', 'kernel', 'framework']
         .every(name => layerValues[name] === 'ok');
-      if (allOk) {
+      const early = data.profile === 'early200';
+      const enumerated = layerValues.kernel === 'ok' && layerValues.framework === 'ok';
+      if (early) {
+        const render = data.render || {};
+        const hz = v => Number(v) > 0 ? String(Math.round(Number(v) * 100) / 100) : '—';
+        const ready = ['default', 'peak', 'vote'].every(key => hz(render[key]) === '144');
+        setVerdictTone(enumerated && ready ? 'ok' : 'bad');
+        setText('verdict-text', enumerated ? `当前 ${hz(render.active_hz)} Hz · 默认上限 ${hz(render.vote)} FPS` : '未检测到内屏 144 Hz');
+        setText('verdict-sub', '内屏档位：' + (data.internal_rates ? data.internal_rates.split(/\s+/).map(hz).join(' / ') : '未读到') + ' · ' + data.verdict);
+      } else if (allOk && data.profile === 'legacy') {
         setVerdictTone('ok');
         setText('verdict-text', '四层全部就绪');
         setText('verdict-sub', data.verdict);

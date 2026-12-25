@@ -37,6 +37,59 @@ mkdir -p /data/adb
 rotate_log
 exec >>"$LOG" 2>&1
 echo "[$(date '+%F %T')] post-fs-data early loader start"
+. "$MODDIR/display-compat.sh" || exit 1
+PROFILE=$(plf_profile)
+echo "[$(date '+%F %T')] profile=$PROFILE build=$(getprop ro.build.display.id) kernel=$(uname -r)"
+[ ! -e "$MODDIR/disable" ] && [ ! -e "$MODDIR/remove" ] || exit 0
+# An OTA may leave legacy assets active. Quarantine them before Zygote
+# starts. Never replace a staged asset or enable legacy policy on .200.
+if [ "$PROFILE" != legacy ]; then
+    for asset in system.prop zygisk; do
+        [ -e "$MODDIR/$asset" ] || continue
+        [ ! -e "$MODDIR/legacy-$asset" ] && mv "$MODDIR/$asset" "$MODDIR/legacy-$asset" || exit 1
+    done
+fi
+# Bind a single, verified file outside KernelSU's auto-mount tree. Never edit
+# the vendor partition, force a minimum rate or replace an unknown panel XML.
+plf_mount_render_config() {
+    render_dst=/vendor/etc/displayconfig/display_id_4627039422300187648.xml
+    render_src="$MODDIR/display-200.xml"
+    [ -f "$render_dst" ] && [ ! -L "$render_dst" ] &&
+        [ -f "$render_src" ] && [ ! -L "$render_src" ] || { echo 'early200: missing or linked display configuration'; return 1; }
+    [ "$(sha256sum "$render_dst" | awk '{print $1}')" = 5bd7d606bd83ebbc8c027099b66ead7d9ac5ce73183435ee7ac1f2534beebb93 ] || {
+        echo 'early200: panel XML differs from stock; skipping override'; return 1;
+    }
+    [ "$(sha256sum "$render_src" | awk '{print $1}')" = 8dfe27eaf994d6d17d949184db2c13269716c93ebd8828acad3c85590507af8d ] || {
+        echo 'early200: invalid packaged display XML'; return 1;
+    }
+    grep -Eq '1080x2392@144[[:space:]].*custom=1([[:space:]]|$)' "$PLF_PARAMS/modes" || {
+        echo 'early200: no verified 144 mode in kernel'; return 1;
+    }
+    chmod 0444 "$render_src" && chcon u:object_r:vendor_configs_file:s0 "$render_src" || {
+        echo 'early200: cannot prepare readable panel configuration'; return 1;
+    }
+    plf_before_composer || { echo 'early200: too late for display configuration'; return 1; }
+    mount --bind "$render_src" "$render_dst" || { echo 'early200: display bind failed'; return 1; }
+    if ! cmp -s "$render_src" "$render_dst"; then
+        echo 'early200: display bind not visible; checking mount identity'
+        if [ "$render_src" -ef "$render_dst" ]; then umount "$render_dst" || echo 'early200: failed to undo panel bind'; fi
+        return 1
+    fi
+    echo 'early200: display XML bound; requested default/peak=144/144, awaiting framework readback'
+}
+
+case "$PROFILE" in
+    early200)
+        if plf_try_early200; then
+            echo 'early200: kernel reports five modes; awaiting actual internal enumeration'
+            plf_mount_render_config || echo 'early200: render override not verified; no further action'
+        else
+            echo 'early200: no verified early injection; no late retry or restart'
+        fi
+        exit 0 ;;
+    legacy) ;;
+    *) echo 'unsupported PLF110 build/kernel; no injection'; exit 0 ;;
+esac
 
 POLICY_DEFAULT_RATE_ID="3-1-2-3"
 POLICY_VIDEO_RATE_ID="2-2-2-2"

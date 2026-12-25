@@ -122,9 +122,7 @@ fi
 # stays pinned to 144 after uninstall.
 restore_refresh_settings() {
     [ -r "$SETTINGS_STATE" ] || {
-        log_uninstall "refresh settings backup absent; clearing module-imposed ceiling"
-        settings delete system peak_refresh_rate >/dev/null 2>&1
-        settings delete secure user_refresh_rate >/dev/null 2>&1
+        log_uninstall "refresh settings backup absent; leaving settings untouched"
         return 0
     }
     saved_peak=$(sed -n 's/^peak=//p' "$SETTINGS_STATE" 2>/dev/null | head -n 1)

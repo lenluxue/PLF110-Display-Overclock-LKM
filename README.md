@@ -11,24 +11,18 @@ No DTBO modification or stock panel-driver replacement.
 ## Install
 
 Install the stable release ZIP with KernelSU or another compatible root manager, then reboot manually.
-The module reloads HWC once after Android finishes booting to expose the added mode.
-Future updates are available through the manager.
+No WebUI confirmation is required. Keep KernelSU safe mode available to disable the module if the screen stays black.
 
 ## Current release
 
-**Stable-285**: rebuilt WebUI — five switchable design languages (MD4 expressive /
-liquid glass / Material 3 / Miuix / Soft UI), a floating bottom dock with long-press
-drag-to-scrub page switching, and a new visual brightness-compensation page (gain,
-sync, curve; hot-reload, no reboot). Keeps the app refresh-rate page (defaults vs
-manual, search, filters, save, restore) and the 1399Mbps 144Hz link, fingerprint
-support and existing boot flow. Installable packages stay in Releases.
+**Stable-288**: On PLF110_17.0.1.200(CN01) with `6.1.172-android14-11-o-gf87ad508a2ff`, probe the panel before HWC starts, without restarting HWC, forcing a refresh rate or adding brightness compensation. After successful injection, bind the verified panel configuration with 144 Hz defaults. This does not set a minimum rate or guarantee 144 FPS. Supported older systems retain a single HWC reload after successful injection and boot completion.
 
 See [Stable-285 WebUI](docs/Stable-285-WebUI.md) for the design notes and layout.
 
 ## Compatibility and risks
 
 PLF110 / MT6989 baseline; tested software environments include ColorOS 17 and ColorOS 16.1.
-The installer accepts 6.1.157, 6.1.134, 6.1.118 and 6.1.115; matching these numbers does not prove ABI compatibility.
+The legacy branch accepts 6.1.157, 6.1.134, 6.1.118 and 6.1.115; matching these numbers does not prove ABI compatibility.
 
 Overclocking may cause flicker, corruption, black screens or boot failures. Keep a way to disable the module.
 The brightness gain is a device-specific visual calibration, not a guarantee across all brightness, HDR and fingerprint states.

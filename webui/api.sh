@@ -2,6 +2,11 @@
 
 STATE_DIR=/data/adb/plf110_display_oc
 MODDIR=${0%/*}/..
+if [ ! -r "$MODDIR/display-compat.sh" ] && [ -r "$MODDIR/companion/display-compat.sh" ]; then
+    MODDIR="$MODDIR/companion"
+fi
+. "$MODDIR/display-compat.sh" || exit 1
+PROFILE=$(plf_profile)
 BASE_TARGET=/data/system/refresh_rate_config.xml
 POLICY_READER="$MODDIR/bin/plf110-policy-reader.dex"
 OVERRIDE_TARGET=/data/system/refresh_rate_config_user_override.xml
@@ -200,9 +205,9 @@ device_info() {
     [ -n "$major" ] || major=0
     # ColorOS 17 reloads the user override list only at boot, so the WebUI is
     # read-only there: showing a switch that silently does nothing is worse.
-    readonly=0
-    [ "$major" -ge 17 ] && readonly=1
-    printf 'coloros=%s\nmajor=%s\nreadonly=%s\n' "$coloros" "$major" "$readonly"
+    readonly=1
+    if [ "$major" -gt 0 ] && [ "$major" -lt 17 ] && [ "$PROFILE" = legacy ]; then readonly=0; fi
+    printf 'coloros=%s\nmajor=%s\nreadonly=%s\nprofile=%s\n' "$coloros" "$major" "$readonly" "$PROFILE"
 }
 
 list_config() {
@@ -528,13 +533,30 @@ bright_valid_values() {
 }
 
 case "$1" in
+    set|restore|boot-apply|reload-hwc)
+        device_info >/dev/null
+        [ "$readonly" = 0 ] || fail "当前系统的刷新策略只读，禁止重载 HWC"
+        [ ! -e "$MODDIR/disable" ] && [ ! -e "$MODDIR/remove" ] || fail "模块已停用" ;;
+esac
+case "$1" in
     list) shift; list_config "$@" ;;
     device) device_info ;;
+    reload-hwc)
+        plf_can_reload_hwc || fail "当前不能重启 HWC"
+        setprop ctl.restart vendor.hwcomposer-3-2 || fail "HWC 重启请求失败" ;;
     set) [ "$#" -eq 3 ] || fail "参数无效"; set_config "$2" "$3" ;;
     restore) restore_config ;;
     boot-apply) apply_managed_overrides || fail "开机重放 WebUI 策略失败" ;;
-    brightness-get) brightness_get ;;
-    brightness-set) [ "$#" -eq 4 ] || fail "参数无效"; brightness_set "$2" "$3" "$4" ;;
+    brightness-get|brightness-set)
+        if [ "$PROFILE" != legacy ]; then
+            [ "$1" = brightness-get ] || fail "当前系统不启用额外亮度补偿"
+            echo 'paused=1'
+        elif [ "$1" = brightness-get ]; then
+            brightness_get
+        else
+            [ "$#" -eq 4 ] || fail "参数无效"
+            brightness_set "$2" "$3" "$4"
+        fi ;;
     live) exec sh "$MODDIR/action.sh" --json ;;
     *) fail "未知命令" ;;
 esac

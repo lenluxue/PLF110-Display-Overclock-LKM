@@ -28,7 +28,7 @@
     refreshSpinning: false,
     restoreCloseTimer: null,
     overlayNavigation: null,
-    readonly: false,
+    readonly: true,
     coloros: '',
     pendingReload: false,
   };
@@ -119,7 +119,7 @@
     state.policyData = PlfPolicies.parse(output, apps.map(app => app.packageName));
     state.policies = state.policyData.overrides;
     state.backupAvailable = state.policyData.backupAvailable;
-    elements.restoreButton.hidden = !state.backupAvailable;
+    elements.restoreButton.hidden = state.readonly || !state.backupAvailable;
     return state.policyData.managed;
   }
 
@@ -575,13 +575,17 @@
   }
   if (elements.reloadButton) {
     elements.reloadButton.addEventListener('click', async () => {
+      if (state.readonly || !state.pendingReload) {
+        showToastMessage('当前无需或不允许重启 HWC');
+        return;
+      }
       elements.reloadButton.disabled = true;
       elements.reloadButton.textContent = '重启中';
       try {
-        await execRoot('setprop ctl.restart vendor.hwcomposer-3-2');
+        await runApi('reload-hwc');
         state.pendingReload = false;
         elements.reloadHint.hidden = true;
-        showToastMessage('显示服务已重启，配置生效');
+        showToastMessage('已提交显示服务重启请求');
       } catch (error) {
         showToastMessage(error.message || '重启失败');
       } finally {
@@ -610,11 +614,11 @@
           if (at > 0) fields[line.slice(0, at).trim()] = line.slice(at + 1).trim();
         }
         state.coloros = fields.coloros || '';
-        state.readonly = fields.readonly === '1';
+        state.readonly = fields.profile !== 'legacy' || fields.readonly !== '0';
         break;
       } catch (error) {
         if (attempt === INIT_RETRIES) {
-          state.readonly = false;
+          state.readonly = true;
           showToastMessage(`初始化失败：${error.message || '桥接未就绪'}（已重试 ${attempt} 次）`);
           break;
         }

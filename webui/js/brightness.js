@@ -619,6 +619,14 @@
         const at = line.indexOf('=');
         if (at > 0) fields[line.slice(0, at).trim()] = line.slice(at + 1).trim();
       }
+      if (fields.paused === '1') {
+        document.querySelectorAll('#pane-brightness .stat-card').forEach(card => { card.hidden = true; });
+        const note = document.querySelector('#pane-brightness .list-heading p');
+        if (note) note.textContent = '当前系统使用原生亮度，不启用额外背光补偿。';
+        setWorkerBadge('degraded', '已暂停');
+        setLiveBadge('warn', '原生系统亮度');
+        return;
+      }
       // 修复：api.sh 在 conf 不存在时返回 '-'（worker 不在 / 模块未写入）。
       // '-' 或缺字段视为「后端无配置数据」，保留当前模型（初始为默认值），
       // 不抛错、不覆盖编辑值；badge 由 worker/live 字段如实降级。

@@ -7,15 +7,18 @@ ANDROID_VERSION=$(getprop ro.build.version.release)
 COLOROS_VERSION=$(getprop ro.build.version.oplusrom)
 BUILD_DISPLAY=$(getprop ro.build.display.id)
 APP_MAX_SETTINGS=$(getprop ro.oplus.refreshrate.maxsettings)
-MODULE_PROP=${0%/*}/module.prop
+MODDIR=${0%/*}
+MODULE_PROP=$MODDIR/module.prop
 STATE_DIR=/data/adb/plf110_display_oc
 MODE_SOURCE_CACHE="$STATE_DIR/mode_source.cache"
 SETTINGS_STATE="$STATE_DIR/refresh_settings.original"
 SMART_CONFIG_TARGET=/data/system/refresh_rate_config.xml
 SETTINGS_144_FEATURE=/my_product/etc/permissions/oplus.product.display_features.xml
-KERNEL_STATUS=/sys/module/PLF110_Display_OC/parameters/status
-KERNEL_MODES=/sys/module/PLF110_Display_OC/parameters/modes
-BRIGHTNESS_STATUS=/sys/module/PLF110_Display_OC/parameters/brightness_sync_status
+. "$MODDIR/display-compat.sh" || exit 1
+PROFILE=$(plf_profile)
+KERNEL_STATUS=$PLF_PARAMS/status
+KERNEL_MODES=$PLF_PARAMS/modes
+BRIGHTNESS_STATUS=$PLF_PARAMS/brightness_sync_status
 
 AS_JSON=0
 for arg in "$@"; do
@@ -74,14 +77,33 @@ else
 fi
 
 # Layer 4: did the Android framework enumerate 144
-if dumpsys display 2>/dev/null | grep 'DisplayModeRecord{mMode=' | grep -q 'fps=144'; then
+plf_read_display
+if plf_has_144 "$internal_rates"; then
     layer_framework=ok
 else
     layer_framework=fail
 fi
 
-# Verdict: which layer cut the chain
-if [ "$layer_kernel" = "fail" ]; then
+# Verdict: do not suggest an HWC restart on .200. It also restarts SF/zygote.
+if [ "$PROFILE" = unsupported ]; then
+    verdict="机型或内核不在支持范围；未注入"
+elif [ "$PROFILE" = early200 ]; then
+    layer_settings=stock
+    layer_xml=stock
+    if [ "$layer_kernel" = fail ]; then
+        verdict="未检测到内核 144 Hz 档位，本次不补注入、不重启 HWC。"
+    elif [ "$layer_framework" = fail ]; then
+        verdict="内核已有 144 Hz，但未在内屏模式表中读到。请不要重启 HWC。"
+    else
+        if plf_has_144 "$render_default" && plf_has_144 "$render_peak" && plf_has_144 "$render_vote"; then
+            verdict="默认渲染上限已放宽至 144，实际帧率仍由系统和应用决定。"
+        elif [ "$render_vote" = - ]; then
+            verdict="未读到默认渲染上限，不能确认调度配置已生效。"
+        else
+            verdict="默认渲染投票上限为 $render_vote，尚未确认 144 配置生效。"
+        fi
+    fi
+elif [ "$layer_kernel" = "fail" ]; then
     verdict="内核未注入 144 模式，先看 data_rate 与 stage"
 elif [ "$layer_framework" = "fail" ]; then
     verdict="内核有 144，框架未枚举：多半是 HWC 未重载"
@@ -130,7 +152,7 @@ if grep -q 'oplus-feature name="oplus.software.performance.enable_high_refresh_r
         "$SETTINGS_144_FEATURE" 2>/dev/null; then
     settings_app_144=ready
 else
-    settings_app_144='等待重启生效'
+    settings_app_144='未检测到'
 fi
 
 recognition_status() {
@@ -160,6 +182,8 @@ if [ "$AS_JSON" -eq 1 ]; then
 {"module":{"id":"$(json_str "$MODULE_ID")","version":"$(json_str "$MODULE_VERSION")","author":"$(json_str "$MODULE_AUTHOR")"},
 "device":{"model":"$(json_str "$MODEL")","device":"$(json_str "$DEVICE")","manufacturer":"$(json_str "$MANUFACTURER")","coloros":"$(json_str "$COLOROS_VERSION")","android":"$(json_str "$ANDROID_VERSION")","build":"$(json_str "$BUILD_DISPLAY")"},
 "layers":{"xml_ceiling":"$layer_xml","settings":"$layer_settings","kernel":"$layer_kernel","framework":"$layer_framework"},
+"render":{"default":"$render_default","peak":"$render_peak","vote":"$render_vote","active_hz":"$active_hz"},
+"profile":"$PROFILE","internal_rates":"$(printf '%s' "$internal_rates" | tr '\n' ' ')",
 "verdict":"$(json_str "$verdict")",
 "kernel":{"installed":"${installed:-0}","captured":"${captured:-0}","modes":"${modes:-0}","mtk_modes":"${mtk_modes:-0}","data_rate":"${data_rate:-0}","hopping":"${hopping:-0}","enum_hook":"${enum_hook:-0}","enum_fixes":"${enum_fixes:-0}","ofp_hooks":"${ofp_hooks:-0}","ofp_fixes":"${ofp_fixes:-0}","validation_failures":"${validation_failures:-0}","last_error":"${last_error:-0}"},
 "brightness":{"conf_gain":"$(json_str "${gain_conf:-}")","conf_sync":"$(json_str "${sync_conf:-}")","conf_curve":"$(json_str "${curve_conf:-}")","enabled":"${bright_enabled:-0}","request":"${bright_request:-0}","target":"${bright_target:-0}","live":"${bright_live:-0}","live_fixed":"${bright_live_fixed:-0}","curve":"${bright_curve:-0}","pivot":"${bright_pivot:-0}"},
@@ -180,10 +204,18 @@ echo "- 设备厂商：$MANUFACTURER"
 echo "- ColorOS：$COLOROS_VERSION"
 echo "- Android：$ANDROID_VERSION"
 echo "- 系统构建：$BUILD_DISPLAY"
+echo "- 显示路径：$PROFILE"
+echo "- 内屏真实档位：$(printf '%s' "$internal_rates" | tr '\n' ' ') Hz"
+[ "$PROFILE" = early200 ] && echo '  HWC 不会由模块自动重启；内屏无 144 档时只报告缺失。'
 echo ""
 echo "刷新率四层"
+if [ "$PROFILE" = early200 ]; then
+    echo "- 框架默认值：$render_default，默认峰值：$render_peak，默认渲染投票上限：$render_vote，当前内屏：$active_hz Hz"
+    echo "- 系统设置（未改写）：peak=$peak_now user=$user_now"
+else
 echo "- 配置上限 xml：$(  [ "$layer_xml" = ok ] && echo "maxrefreshsettings=$xml_ceiling" || echo "未放宽 ${xml_ceiling:-missing}")"
 echo "- 设置上限 settings：peak=${peak_now} user=${user_now} $( [ "$layer_settings" = ok ] && echo '(ok)' || echo '(被压回)')"
+fi
 echo "- 内核模式 kernel：$( [ "$layer_kernel" = ok ] && echo 'present' || echo 'missing')  modes=${modes:-?} mtk_modes=${mtk_modes:-?}"
 echo "- 框架枚举 framework：$( [ "$layer_framework" = ok ] && echo 'present' || echo 'missing')"
 echo "- 144Hz 档位：$(recognition_status "$kernel_144" "$framework_144")"
