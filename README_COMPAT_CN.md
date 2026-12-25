@@ -1,17 +1,17 @@
-# PLF110 · 1.12.4-Stable-289
+# PLF110 · 1.12.2-Stable-289
 
 本版本沿用已在 PLF110_17.0.1.200(CN01) 实机上成功启动并枚举 144 Hz 的提前注入方案。每次启动均自动检查条件，无需打开 WebUI，不再使用首次试用标记。旧版残留的确认或待确认标记无效。
 
 ## 289 更新说明
 
-恢复 KernelSU 在线更新地址并精简安装提示。旧版 288 安装包没有更新地址，需手动覆盖安装 289 一次。除安装脚本与模块信息外，包内其余文件均与 288 一致。
+保留用户原版 `module.prop` 描述与 `updateJson` 字段；将模块及更新清单版本恢复到原有 1.12.2 系列，并提升 `versionCode` 至 289。原版 288 未配置 `updateJson` 的用户，请手动覆盖安装 289 一次。安装脚本仅改安装器显示名称到 Stable-289 和明确匹配的 PLF110 内核范围，其余文件沿用 288。
 
 ## 自 288 沿用的显示策略
 
 - 仅针对下述 `.200` 组合：确认内核注入了五档且存在自定义 144 Hz 后，比对当前内屏配置与随包配置的 SHA-256，采用文件级 bind mount。系统分区不写入，原厂亮度曲线逐字节保留。只增加 `refreshRate/defaultRefreshRate` 和 `refreshRate/defaultPeakRefreshRate`，值均为 144，不设置最低刷新率。默认值影响整个内屏，并非只针对单款游戏。
 - 原厂配置不匹配、内核缺档、错过时机或文件准备失败时不覆盖。若框架没读到挂载，保留原有调度，不触发重载。无需打开开发者选项；不修改温控和省电策略。
 - PLF110_17.0.1.200(CN01) 实机安装 288 后，框架默认刷新率、默认峰值和默认渲染投票上限均从 121 变为 144。显示档位、渲染投票和游戏实际呈现帧率是三个不同读数。默认上限放宽不保证游戏满帧，可能增加功耗和发热。
-- [下载 KernelSU 安装包](https://github.com/lenluxue/PLF110-Display-Overclock-LKM/releases/download/v1.12.4-Stable-289/PLF110-144-v1.12.4-Stable-289.zip) · SHA-256：`06c1b2feb033ea7e4e810d76cdbc943e752a22ba68b24dc64096aa4f3d9c8424`。请勿刷入平台自动生成的源码压缩包。
+- [下载 KernelSU 安装包](https://github.com/lenluxue/PLF110-Display-Overclock-LKM/releases/download/v1.12.2-Stable-289/PLF110%20144Hz%20v1.12.2%20Stable%20289.zip) · SHA-256：`f940a368a97103264ceb710d80eca1c83cf684e4640de183bc4ca5fda9f1feaf`。请勿刷入平台自动生成的源码压缩包。
 
 ## 安装与回退
 
@@ -31,7 +31,7 @@
 
 ## 复现
 
-在 `v1.12.4-Stable-289` 源码根目录执行，以原版 Stable-285 ZIP 为输入，输出文件需不存在：
+在 `v1.12.2-Stable-289` 源码根目录执行，以原版 Stable-285 ZIP 为输入，输出文件需不存在：
 
 ```sh
 sh scripts/test_profile_host.sh

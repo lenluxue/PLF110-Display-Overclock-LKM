@@ -15,7 +15,7 @@ No WebUI confirmation is required. Keep KernelSU safe mode available to disable 
 
 ## Current release
 
-**Stable-289**: Restores the manager update feed and simplifies installation messages. If you installed 288, install 289 manually once. The display driver and runtime policy are unchanged.
+**Stable-289**: Retains the original 1.12.2 series and custom module description, and restores its `updateJson` address. If your installed 288 lacks an update URL, install 289 manually once.
 
 On PLF110_17.0.1.200(CN01) with `6.1.172-android14-11-o-gf87ad508a2ff`, probe the panel before HWC starts, without restarting HWC, forcing a refresh rate or adding brightness compensation. After successful injection, bind the verified panel configuration with 144 Hz defaults. This does not set a minimum rate or guarantee 144 FPS. Supported older systems retain a single HWC reload after successful injection and boot completion.
 
