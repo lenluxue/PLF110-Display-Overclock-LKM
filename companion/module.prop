@@ -1,6 +1,7 @@
 id=plf110_display_oc
 name=PLF110 Display Overclock
-version=1.12.4-144-Stable-288
-versionCode=288
+version=1.12.4-144-Stable-289
+versionCode=289
 author=lenluxue
-description=PLF110 · 144 Hz｜17.0.1.200 提前枚举并放宽默认渲染上限，保留自适应刷新；旧版沿用原流程。
+description=新增 144Hz 刷新率档位，保留自适应刷新。ColorOS 17 由系统调度；旧版支持按应用设置刷新率。
+updateJson=https://raw.githubusercontent.com/lenluxue/PLF110-Display-Overclock-LKM/main/update.json

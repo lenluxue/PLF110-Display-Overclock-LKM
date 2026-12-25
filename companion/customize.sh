@@ -1,7 +1,7 @@
 #!/system/bin/sh
 
 ui_print " "
-ui_print "  PLF110·144 · Stable-288"
+ui_print "  PLF110·144 · Stable-289"
 ui_print "  lenluxue"
 ui_print " "
 
@@ -37,19 +37,15 @@ PROFILE=$(plf_profile)
 
 case "$PROFILE" in
     early200)
-        ui_print "! 17.0.1.200：放宽内屏默认渲染上限，不锁定最低刷新率"
-        ui_print "! 沿用原版 KO；超频可能导致黑屏或启动失败"
         ui_print "- 请先将系统刷新率调回标准或 120 Hz，准备好 KernelSU 安全模式"
-        ui_print "- 每次开机自动尝试，无需打开 WebUI；异常时请用安全模式禁用模块"
         ;;
     legacy)
-        ui_print "- 旧系统保留 Stable-285 HWC 重载和刷新率流程"
         ;;
-    *) abort "仅支持原 6.1.157/134/118/115 内核与匹配的 17.0.1.200" ;;
+    *) abort "仅支持 PLF110：6.1.157/134/118/115，或 17.0.1.200(CN01) 匹配的 6.1.172 内核" ;;
 esac
 
 
-if ! volume_key_choice "已了解风险，确定安装？" 15 no; then
+if ! volume_key_choice "超频可能黑屏或启动失败，确定安装？" 15 no; then
     abort "已取消安装"
 fi
 
@@ -57,9 +53,9 @@ fi
 # the original names only on the known older kernels before the next boot.
 for asset in system.prop zygisk; do
     [ ! -e "$MODDIR/$asset" ] || abort "安装目录存在残留 $asset，请使用干净安装目录"
-    [ -e "$MODDIR/legacy-$asset" ] || abort "缺少旧版组件 $asset"
+    [ -e "$MODDIR/legacy-$asset" ] || abort "缺少组件 $asset"
     if [ "$PROFILE" = legacy ]; then
-        mv "$MODDIR/legacy-$asset" "$MODDIR/$asset" || abort "无法启用旧版组件 $asset"
+        mv "$MODDIR/legacy-$asset" "$MODDIR/$asset" || abort "无法启用组件 $asset"
     fi
 done
 if [ "$PROFILE" = early200 ]; then
