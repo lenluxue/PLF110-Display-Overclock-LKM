@@ -4,7 +4,7 @@
 
 ## 289 更新说明
 
-保留用户自定义 `module.prop` 描述和 `updateJson`；版本沿用原有 1.12.2 系列，`versionCode=289`。附件名为 `PLF110 144Hz v1.12.2 Stable 289.zip`。与用户提供的 288 包相比，仅把安装提示的版本显示由 288 改为 289，并更新 module.prop 版本字段；其他包文件不变。原版 288 如未配置 `updateJson`，请手动覆盖安装 289 一次。
+保留用户自定义 `module.prop` 描述和 `updateJson`；版本沿用原有 1.12.2 系列，`versionCode=289`。附件名为 `PLF110 144Hz v1.12.2 Stable 289.zip`。与用户提供的 288 包相比，仅 `customize.sh` 有三处安装提示调整：显示 Stable-289、将内核范围明确为 PLF110 匹配的 `.200`/旧版组合，并在确认安装前提示黑屏风险；`module.prop` 仅更新 version/versionCode。描述、updateJson、KO 和其他 32 个包文件不变。原版 288 如未配置 `updateJson`，请手动覆盖安装 289 一次。
 
 ## 自 288 沿用的显示策略
 
