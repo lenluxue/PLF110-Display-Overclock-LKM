@@ -14,12 +14,11 @@ if ! plf_has_144 '120.00001
 144.00002'; then fail custom_mode; fi
 pass refresh_parser
 
-if [ "$(getprop ro.product.model)" = PLF110 ] &&
-   [ "$(getprop ro.build.display.id)" = 'PLF110_17.0.1.200(CN01)' ] &&
-   [ "$(uname -r)" = '6.1.172-android14-11-o-gf87ad508a2ff' ]; then
-    [ "$(plf_profile)" = early200 ] || fail exact_200
-    ! plf_can_reload_hwc || fail 200_must_not_restart
-    pass 200_no_HWC_restart
-else
-    echo 'exact .200 device assertion skipped; run on PLF110_17.0.1.200(CN01) to verify'
-fi
+case "$(uname -r)" in
+    6.1.172-*)
+        [ "$(plf_profile)" = early200 ] || fail kernel_6_1_172
+        ! plf_can_reload_hwc || fail kernel_6_1_172_must_not_restart
+        pass kernel_6_1_172_no_HWC_restart
+        ;;
+    *) echo '6.1.172 early-injection assertion skipped on this kernel' ;;
+esac

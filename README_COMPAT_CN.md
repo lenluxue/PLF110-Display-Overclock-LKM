@@ -4,7 +4,7 @@
 
 ## 289 更新说明
 
-保留用户自定义 `module.prop` 描述和 `updateJson`；版本沿用原有 1.12.2 系列，`versionCode=289`。附件名为 `PLF110 144Hz v1.12.2 Stable 289.zip`。与用户提供的 288 包相比，安装器显示名升级到 Stable-289，并将分支选择改为只看内核主版本；`module.prop` 仅更新 version/versionCode。描述和 updateJson 保持原值。内核 `6.1.172` 进入不重启 HWC 的提前注入分支，不依赖机型名、ColorOS 版本或 build 尾号；`6.1.157/134/118/115` 进入 legacy。故 ColorOS 16 的 `.200` 若实际内核为 6.1.134 仍走旧分支。提前注入只有在启动时序、面板连接、模块状态和实际 144 档检查通过后才继续。原版 288 如未配置 `updateJson`，请手动覆盖安装 289 一次。
+保留用户自定义 `module.prop` 描述和 `updateJson`；版本沿用原有 1.12.2 系列，`versionCode=289`。附件名为 `PLF110 144Hz v1.12.2 Stable 289.zip`。与用户提供的 288 包相比，`customize.sh` 更新安装器显示名和支持提示，`display-compat.sh` 将分支选择改为只看内核主版本，`module.prop` 仅更新 version/versionCode；其余 31 个包条目不变，描述和 updateJson 保持原值。内核 `6.1.172` 进入不重启 HWC 的提前注入分支，不依赖机型名、ColorOS 版本或 build 尾号；`6.1.157/134/118/115` 进入 legacy。故 ColorOS 16 的 `.200` 若实际内核为 6.1.134 仍走旧分支。提前注入只有在启动时序、面板连接、模块状态和实际 144 档检查通过后才继续。原版 288 如未配置 `updateJson`，请手动覆盖安装 289 一次。
 
 ## 自 288 沿用的显示策略
 
