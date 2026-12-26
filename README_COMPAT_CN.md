@@ -11,7 +11,7 @@
 - 仅针对下述 `.200` 组合：确认内核注入了五档且存在自定义 144 Hz 后，比对当前内屏配置与随包配置的 SHA-256，采用文件级 bind mount。系统分区不写入，原厂亮度曲线逐字节保留。只增加 `refreshRate/defaultRefreshRate` 和 `refreshRate/defaultPeakRefreshRate`，值均为 144，不设置最低刷新率。默认值影响整个内屏，并非只针对单款游戏。
 - 原厂配置不匹配、内核缺档、错过时机或文件准备失败时不覆盖。若框架没读到挂载，保留原有调度，不触发重载。无需打开开发者选项；不修改温控和省电策略。
 - PLF110_17.0.1.200(CN01) 实机安装 288 后，框架默认刷新率、默认峰值和默认渲染投票上限均从 121 变为 144。显示档位、渲染投票和游戏实际呈现帧率是三个不同读数。默认上限放宽不保证游戏满帧，可能增加功耗和发热。
-- [下载 KernelSU 安装包](https://github.com/lenluxue/PLF110-Display-Overclock-LKM/releases/download/v1.12.2-Stable-289/PLF110%20144Hz%20v1.12.2%20Stable%20289.zip) · SHA-256：`afaac078d76b566348bb9407596c32808aded274240dd0ab7935923a0585aa18`。请勿刷入平台自动生成的源码压缩包。
+- [下载 KernelSU 安装包](https://gitee.com/lenluxue/PLF110-Display-Overclock-LKM/releases/download/v1.12.2-Stable-289/PLF110%20144Hz%20v1.12.2%20Stable%20289.zip) · SHA-256：`afaac078d76b566348bb9407596c32808aded274240dd0ab7935923a0585aa18`。请勿刷入平台自动生成的源码压缩包。
 
 ## 安装与回退
 
