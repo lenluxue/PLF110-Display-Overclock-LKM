@@ -41,11 +41,11 @@ case "$PROFILE" in
         ;;
     legacy)
         ;;
-    *) abort "仅支持 PLF110：6.1.157/134/118/115，或 17.0.1.200(CN01) 匹配的 6.1.172 内核" ;;
+    *) abort "仅支持6.1.172/157/134/118/115内核" ;;
 esac
 
 
-if ! volume_key_choice "超频可能黑屏或启动失败，确定安装？" 15 no; then
+if ! volume_key_choice "已了解风险，确定安装？" 15 no; then
     abort "已取消安装"
 fi
 
