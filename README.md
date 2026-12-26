@@ -17,7 +17,7 @@ No WebUI confirmation is required. Keep KernelSU safe mode available to disable 
 
 **Stable-289**: Retains the original 1.12.2 series and custom module description, and restores its `updateJson` address. If your installed 288 lacks an update URL, install 289 manually once.
 
-On PLF110_17.0.1.200(CN01) with `6.1.172-android14-11-o-gf87ad508a2ff`, probe the panel before HWC starts, without restarting HWC, forcing a refresh rate or adding brightness compensation. After successful injection, bind the verified panel configuration with 144 Hz defaults. This does not set a minimum rate or guarantee 144 FPS. Supported older systems retain a single HWC reload after successful injection and boot completion.
+Kernel 6.1.172 uses the pre-HWC injection path and never restarts HWC; panel, connector, boot timing and mode checks still gate activation. Kernels 6.1.157/134/118/115 use the legacy path. Routing is by kernel version only, not spoofable product/build labels; a ColorOS 16 `.200` build on an older kernel stays on legacy.
 
 See [Stable-285 WebUI](docs/Stable-285-WebUI.md) for the design notes and layout.
 

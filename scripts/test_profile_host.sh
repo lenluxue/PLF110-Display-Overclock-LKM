@@ -26,7 +26,7 @@ uname() { echo "$KERNEL"; }
 pidof() { echo 123; }
 cat() { command cat "$@"; }
 . "$ROOT/companion/display-compat.sh"
-[ "$(plf_profile)" = early200 ] || { echo 'FAIL exact .200 profile'; exit 1; }
+[ "$(plf_profile)" = early200 ] || { echo 'FAIL kernel 6.1.172 profile'; exit 1; }
 ! plf_can_reload_hwc || { echo 'FAIL .200 HWC reload guard'; exit 1; }
 
 # A stale preference and a 144-ish request are not an internal panel mode.
@@ -51,13 +51,31 @@ EOF
 }
 plf_has_144 "$(plf_internal_rates)" || { echo 'FAIL internal 144Hz mode detection'; exit 1; }
 
-BUILD=PLF110_16.1.0.1
-KERNEL=6.1.157-android14-11-o-ga05da223fb30
-[ "$(plf_profile)" = legacy ] || { echo 'FAIL legacy profile'; exit 1; }
+MODEL=RMX5062
+BUILD=RMX5062_16.0.9.400\(CN01\)
+KERNEL=6.1.134-android14-11-o-g8f3b9b4f58d8
+[ "$(plf_profile)" = legacy ] || { echo 'FAIL kernel-only RMX5062 6.1.134 profile'; exit 1; }
 BOOT=1 HWC=running SF=running
-plf_can_reload_hwc || { echo 'FAIL legacy HWC reload retained'; exit 1; }
+plf_can_reload_hwc || { echo 'FAIL kernel-only legacy HWC reload'; exit 1; }
 
+MODEL=RMX5062
+BUILD='RMX5062_16.0.0.200(CN01)'
 KERNEL=6.1.172-android14-11-o-other
+[ "$(plf_profile)" = early200 ] || { echo 'FAIL 6.1.172 kernel-selected new path on ColorOS 16 .200'; exit 1; }
+! plf_can_reload_hwc || { echo 'FAIL 6.1.172 new path must not reload HWC'; exit 1; }
+
+MODEL=another_spoofed_name
+BUILD=some_unrelated_build
+KERNEL=6.1.157-android14-11-o-ga05da223fb30
+[ "$(plf_profile)" = legacy ] || { echo 'FAIL kernel-only 6.1.157 profile'; exit 1; }
+
+MODEL=PLF110
+BUILD=PLF110_16.1.0.1
+KERNEL=6.1.172-android14-11-o-other
+[ "$(plf_profile)" = early200 ] || { echo 'FAIL 6.1.172 kernel-only new path'; exit 1; }
+! plf_can_reload_hwc || { echo 'FAIL 6.1.172 HWC reload'; exit 1; }
+
+KERNEL=6.1.171-android14-11-o-other
 [ "$(plf_profile)" = unsupported ] || { echo 'FAIL unsupported kernel guard'; exit 1; }
 ! plf_can_reload_hwc || { echo 'FAIL unsupported HWC reload'; exit 1; }
-echo 'PASS: .200 no-HWC branch, legacy HWC branch, unsupported guard, internal-mode filter'
+echo 'PASS: 6.1.172 new path, kernel-only legacy branches, unsupported guard, internal-mode filter'

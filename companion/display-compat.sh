@@ -4,17 +4,14 @@ PLF_PARAMS=/sys/module/PLF110_Display_OC/parameters
 PLF_DSI=/sys/class/drm/card0-DSI-1
 
 plf_profile() {
-    [ "$(getprop ro.product.model)" = PLF110 ] || { echo unsupported; return; }
-    build=$(getprop ro.build.display.id)
     kernel=$(uname -r)
-    case "$build:$kernel" in
-        'PLF110_17.0.1.200(CN01):6.1.172-android14-11-o-gf87ad508a2ff') echo early200 ;;
-        PLF110_17.0.1.200*|:*) echo unsupported ;;
-        PLF110_*:*)
-            case "${kernel%%-*}" in
-                6.1.157|6.1.134|6.1.118|6.1.115) echo legacy ;;
-                *) echo unsupported ;;
-            esac ;;
+    # Select the early/no-HWC-restart route by 6.1.172 kernel version, not by
+    # spoofable product or ColorOS build labels. ColorOS 16 builds ending in
+    # .200 with older kernels stay on the legacy route. The early route itself
+    # still verifies the panel, connector, mode table, and pre-HWC timing.
+    case "${kernel%%-*}" in
+        6.1.172) echo early200 ;;
+        6.1.157|6.1.134|6.1.118|6.1.115) echo legacy ;;
         *) echo unsupported ;;
     esac
 }
@@ -32,8 +29,7 @@ plf_before_composer() {
 # Only called from blocking post-fs-data, never by the late service or UI.
 plf_try_early200() {
     plf_before_composer || { echo 'early200: HWC/SF already started'; return 1; }
-    [ "$(getprop ro.product.device)" = OP60F9L1 ] &&
-        [ -d /sys/bus/mipi-dsi/drivers/aa600_p_3_a0025_vdo_panel/1420a000.dsi0.1 ] &&
+    [ -d /sys/bus/mipi-dsi/drivers/aa600_p_3_a0025_vdo_panel/1420a000.dsi0.1 ] &&
         [ -w "$PLF_DSI/status" ] || {
         echo 'early200: AA600 connector not ready'; return 1;
     }

@@ -17,7 +17,7 @@ GOOD = 'installed=1 captured=1 hooks=3/3 modes=5 mtk_modes=5 panel_enums=1 hoppi
 MOCK = '''#!/bin/sh
 case "${0##*/}" in
 getprop) case "$1" in
-    ro.product.model) echo PLF110 ;;
+    ro.product.model) echo "${MODEL:-PLF110}" ;;
     ro.product.device) echo OP60F9L1 ;;
     ro.build.display.id) echo "$BUILD" ;;
     ro.build.version.oplusrom) echo "$ROM" ;;
@@ -62,8 +62,9 @@ sleep) exit 0 ;;
 esac
 '''
 
-def check(base, archive, kernel=KERNEL, build=BUILD, rom='V17.0.0', case='normal'):
-    home = base / (kernel + '-' + case)
+def check(base, archive, kernel=KERNEL, build=BUILD, rom='V17.0.0', case='normal', model='PLF110'):
+    safe_build=re.sub(r'[^A-Za-z0-9_.-]+','_',build)
+    home = base / (kernel + '-' + case + '-' + model + '-' + safe_build)
     mod, tools = home/'module', home/'tools'
     tools.mkdir(parents=True)
     for name in 'getprop uname pidof getevent insmod cat dumpsys settings sleep setprop resetprop mount umount chcon'.split():
@@ -95,7 +96,7 @@ def check(base, archive, kernel=KERNEL, build=BUILD, rom='V17.0.0', case='normal
     if case=='corrupt': xml.write_bytes(b'<invalid/>')
     binds=home/'binds'; binds.touch()
     trace = home/'trace'; trace.touch()
-    env = dict(os.environ, PATH=str(tools)+':/usr/bin:/bin', MODPATH=str(mod), FAKE=str(home), CASE=case, PANEL=str(panel), BUILD=build,
+    env = dict(os.environ, PATH=str(tools)+':/usr/bin:/bin', MODPATH=str(mod), FAKE=str(home), CASE=case, PANEL=str(panel), BUILD=build, MODEL=model,
                KERNEL=kernel, ROM=rom, GOOD=GOOD, UP='1' if case=='late' else '0', COUNT='3' if case=='bad' else '4', RATE='120.0')
     def run(*argv, reject=False):
         p = subprocess.run(['sh', *argv], env=env, capture_output=True, text=True, timeout=5)
@@ -109,19 +110,20 @@ def check(base, archive, kernel=KERNEL, build=BUILD, rom='V17.0.0', case='normal
         run(api, 'reload-hwc', reject=True)
         assert not trace.read_text()
         return
-    if kernel!=KERNEL:
+    major=kernel.split('-',1)[0]
+    if major in ('6.1.157','6.1.134','6.1.118','6.1.115'):
         assert (mod/'system.prop').is_file() and (mod/'zygisk/arm64-v8a.so').is_file()
         env['UP']='1'
         assert 'profile=legacy' in run(api,'device')
         run(api,'reload-hwc',reject=rom.startswith('V17'))
         if not rom.startswith('V17'): assert trace.read_text()=='setprop ctl.restart vendor.hwcomposer-3-2\n'
-        # Execute only the actual legacy restart function with mocked commands.
         service=(mod/'service.sh').read_text()
         fn=service[service.index('restart_vendor_hwc_after_boot()'):service.index('start_brightness_compensation()')]
         script='MODDIR=$MODPATH; STATE_DIR=$FAKE; BOOT_ID=test; . "$MODDIR/display-compat.sh"; display_has_144() { return 1; }; '+fn+'\nrestart_vendor_hwc_after_boot; restart_vendor_hwc_after_boot'
         before=trace.read_text(); run('-c', script)
         assert trace.read_text()==before+'setprop ctl.restart vendor.hwcomposer-3-2\n'
         return
+    assert major=='6.1.172', (major,case)
     assert not (mod/'system.prop').exists() and not (mod/'zygisk').exists()
     assert 'profile=early200' in run(api,'device')
     (home/'sys/bus/mipi-dsi/drivers/aa600_p_3_a0025_vdo_panel/1420a000.dsi0.1').mkdir(parents=True)
@@ -188,7 +190,9 @@ if __name__=='__main__':
             check(base,z,case=name)
         for ver in ('157','134','118','115'):
             check(base,z,'6.1.'+ver+'-android14-old','PLF110_16.1.0.1(CN01)','V16.1')
+        check(base,z,'6.1.134-android14-11-o-g8f3b9b4f58d8','RMX5062_16.0.9.400(CN01)','V16.0.9',model='RMX5062')
+        check(base,z,'6.1.134-android14-11-o-g8f3b9b4f58d8','RMX5062_16.0.0.200(CN01)','V16.0.0',model='RMX5062')
+        check(base,z,'6.1.172-android14-11-o-coloros16','RMX5062_16.0.0.200(CN01)','V16.0.0',model='RMX5062')
         check(base,z,'6.1.157-android14-old','PLF110_17.0.1.100(CN01)',case='old17')
-        check(base,z,'6.1.157-android14-old',case='unsupported')
-        check(base,z,'6.1.172-other',case='unsupported')
+        check(base,z,'6.1.171-android14-old',case='unsupported')
         print('PASS: simulated ZIP installation, .200 pre-HWC probe/guards/two boots without UI, XML drift/corruption, failed label/mount, ignored overlay, four legacy kernels, old ColorOS 17, unsupported combinations')
