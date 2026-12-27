@@ -48,6 +48,7 @@ def main():
         'webroot/app.js': 'webui/app.js',
         'webroot/tabs.js': 'webui/tabs.js',
         'webroot/index.html': 'webui/index.html',
+        'webroot/css/base.css': 'webui/css/base.css',
         'webroot/js/brightness.js': 'webui/js/brightness.js',
     }
     for name, source in overrides.items():

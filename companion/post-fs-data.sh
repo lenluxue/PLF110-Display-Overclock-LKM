@@ -100,6 +100,9 @@ case "$PROFILE" in
         ;;
     *) echo 'unsupported PLF110 build/kernel; no injection'; exit 0 ;;
 esac
+if [ "$PROFILE" = legacy ] && [ "$EARLY_INJECTION_READY" = 1 ]; then
+    rm -f "$STATE_DIR/ko-reload-failed"
+fi
 [ "$PROFILE" = early200 ] && exit 0
 
 POLICY_DEFAULT_RATE_ID="3-1-2-3"

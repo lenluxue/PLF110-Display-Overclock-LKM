@@ -1,7 +1,7 @@
 #!/system/bin/sh
 
 ui_print " "
-ui_print "  PLF110·144 · 290 开机前注入测试版"
+ui_print "  PLF110·144 · 291 热重载测试版"
 ui_print "  lenluxue"
 ui_print " "
 

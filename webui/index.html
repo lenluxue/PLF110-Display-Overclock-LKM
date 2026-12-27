@@ -51,6 +51,15 @@
           ColorOS 17 下为只读模式，刷新率由系统接管，这里只显示当前配置
         </div>
 
+        <div class="reload-hint reload-ko-hint" id="reload-ko-hint" hidden>
+          <span>临时 Root 热重载：先确认显示链路回到 120Hz，再替换/加载 KO 并重新枚举；失败会尝试恢复旧 KO。</span>
+          <div class="reload-ko-actions">
+            <button class="reload-button" id="reload-ko-select" type="button">选择 KO</button>
+            <button class="reload-button" id="reload-ko-action" type="button">热重载</button>
+          </div>
+        </div>
+        <input id="reload-ko-file" type="file" accept=".ko,application/octet-stream" hidden>
+
         <div class="reload-hint" id="reload-hint" hidden>
           <span>配置已保存；需重启手机后由系统重新读取。模块不会重启 HWC。</span>
         </div>
@@ -412,6 +421,14 @@
     <h2>恢复修改前配置？</h2>
     <p>将还原首次使用 WebUI 前的用户覆盖文件，并清除此页面保存的应用选项。</p>
     <div class="dialog-actions"><button class="secondary-button" id="restore-cancel" type="button">取消</button><button class="danger-button" id="restore-confirm" type="button">恢复</button></div>
+  </dialog>
+
+  <dialog class="confirm-dialog" id="reload-ko-dialog">
+    <div class="dialog-mark"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M12 3 21 19H3L12 3Z" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/><path d="M12 9v4m0 3h.01" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg></div>
+    <h2>热重载内核模块？</h2>
+    <p>操作会先把刷新率上限降到 120 Hz，确认 DSI 回到 stock 120 后才卸载 KO。屏幕可能短暂闪烁，HWC/SurfaceFlinger 不会重启。</p>
+    <p>若新 KO 加载或启用失败，会尝试恢复旧 KO；恢复失败时请重启手机。不要在游戏、投屏或息屏/亮屏切换时操作。</p>
+    <div class="dialog-actions"><button class="secondary-button" id="reload-ko-cancel" type="button">取消</button><button class="danger-button" id="reload-ko-confirm" type="button">确认热重载</button></div>
   </dialog>
 
   <div class="toast" id="toast" role="status" aria-live="polite"></div>

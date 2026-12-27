@@ -15,9 +15,11 @@ No WebUI confirmation is required. Keep KernelSU safe mode available to disable 
 
 ## Current release
 
-**Local pre-HWC test build 290**: Identified as `1.12.2-144-290-pre-hwc-test`. Keeps the custom module description and `updateJson`. This change is not published; the official download links above do not contain it.
+**Local hot-reload test build 291**: Identified as `1.12.2-144-291-hotreload-test`. Keeps the custom module description and `updateJson`. This change is not published; the official download links above do not contain it.
 
 All supported kernels (`6.1.172/157/134/118/115`) attempt module injection before HWC/SurfaceFlinger starts. A failed or late attempt is not retried after boot, and HWC is never restarted. Panel, connector, boot timing and mode checks still gate activation. Older kernels start their legacy application-policy, Zygisk and brightness workers only after the early injection is verified; 6.1.172 retains its read-only ColorOS 17 policy and exact stock XML bind guard. Unknown kernels remain unsupported. The older-kernel KO ABI has not been validated for this earlier timing and may be rejected; keep KernelSU safe mode available.
+
+Build 291 adds a WebUI temporary-root KO hot reload for legacy kernels: upload a test KO, confirm the DSI link is back at stock 120 Hz, then unload/load and re-enumerate. Failure attempts to restore the old KO. It does not restart HWC/SurfaceFlinger and does not fix the 6.1.115 144-link hook issue.
 
 See [Stable-285 WebUI](docs/Stable-285-WebUI.md) for the design notes and layout.
 

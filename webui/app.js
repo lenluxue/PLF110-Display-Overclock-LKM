@@ -29,6 +29,10 @@
     restoreCloseTimer: null,
     overlayNavigation: null,
     readonly: true,
+    hotReloadKo: false,
+    koReloadReady: false,
+    koReloading: false,
+    koReloadFailed: false,
     coloros: '',
   };
 
@@ -42,6 +46,13 @@
     filterTabsContainer: document.querySelector('.filter-tabs'),
     filterTabs: [...document.querySelectorAll('.filter-tab')],
     refreshButton: document.getElementById('refresh-button'),
+    reloadKoHint: document.getElementById('reload-ko-hint'),
+    reloadKoSelect: document.getElementById('reload-ko-select'),
+    reloadKoAction: document.getElementById('reload-ko-action'),
+    reloadKoFile: document.getElementById('reload-ko-file'),
+    reloadKoDialog: document.getElementById('reload-ko-dialog'),
+    reloadKoCancel: document.getElementById('reload-ko-cancel'),
+    reloadKoConfirm: document.getElementById('reload-ko-confirm'),
     restoreButton: document.getElementById('restore-button'),
     sheetBackdrop: document.getElementById('sheet-backdrop'),
     sheetIcon: document.getElementById('sheet-icon'),
@@ -104,7 +115,7 @@
 
   function runApi(...args) {
     const command = ['sh', shellQuote(`${API_PATH}`), ...args.map(shellQuote)].join(' ');
-    return execRoot(command);
+    return execRoot(command, args[0] === 'reload-ko' ? 90000 : 30000);
   }
 
   function setConnection(text, status) {
@@ -367,6 +378,84 @@
     // ColorOS 17 只读：禁用保存按钮，杜绝「保存显示成功但配置实际无效」的误导。
     // (rate 选项的禁用由 openSheet 完成；取消按钮保持可用以免用户被困在 sheet 里。)
     if (elements.saveButton) elements.saveButton.disabled = state.readonly;
+    elements.reloadKoHint.hidden = !(state.hotReloadKo && state.koReloadReady);
+  }
+
+  function openKoReloadDialog() {
+    if (!state.hotReloadKo || !state.koReloadReady || state.koReloading || elements.reloadKoDialog.open) return;
+    elements.reloadKoConfirm.textContent = '确认热重载';
+    elements.reloadKoDialog.showModal();
+  }
+
+  async function stageKoFile(file) {
+    if (!state.hotReloadKo || state.koReloading || !file) return;
+    if (!file.name.toLowerCase().endsWith('.ko') || file.size < 4096 || file.size > 2 * 1024 * 1024) {
+      showToastMessage('请选择 4 KiB–2 MiB 的 .ko 文件');
+      return;
+    }
+    state.koReloading = true;
+    elements.reloadKoSelect.disabled = true;
+    elements.reloadKoAction.disabled = true;
+    elements.reloadKoSelect.textContent = '上传中…';
+    try {
+      const bytes = new Uint8Array(await file.arrayBuffer());
+      const chunkSize = 16 * 1024;
+      const chunks = Math.ceil(bytes.length / chunkSize);
+      await runApi('ko-upload-begin', String(bytes.length), String(chunks));
+      for (let index = 0; index < chunks; index++) {
+        const chunk = bytes.subarray(index * chunkSize, Math.min(bytes.length, (index + 1) * chunkSize));
+        let binary = '';
+        for (const byte of chunk) binary += String.fromCharCode(byte);
+        await runApi('ko-upload-chunk', String(index), btoa(binary));
+      }
+      const result = await runApi('ko-upload-finish');
+      state.koReloadReady = true;
+      elements.reloadKoSelect.textContent = '替换测试 KO';
+      elements.reloadKoAction.textContent = '热重载测试 KO';
+      showToastMessage(String(result).trim() || '测试 KO 已暂存');
+      elements.reloadKoConfirm.textContent = '确认热重载';
+      elements.reloadKoDialog.showModal();
+    } catch (error) {
+      showToastMessage(`KO 暂存失败：${error.message || '未知错误'}`);
+    } finally {
+      state.koReloading = false;
+      elements.reloadKoSelect.disabled = false;
+      elements.reloadKoAction.disabled = false;
+      if (elements.reloadKoSelect.textContent === '上传中…') elements.reloadKoSelect.textContent = '选择 KO';
+      elements.reloadKoFile.value = '';
+    }
+  }
+
+  async function confirmKoReload() {
+    if (!state.hotReloadKo || state.koReloading) return;
+    state.koReloading = true;
+    elements.reloadKoConfirm.disabled = true;
+    elements.reloadKoCancel.disabled = true;
+    elements.reloadKoAction.disabled = true;
+    elements.reloadKoSelect.disabled = true;
+    elements.reloadKoConfirm.textContent = '正在热重载…';
+    try {
+      const result = await runApi('reload-ko');
+      elements.reloadKoDialog.close();
+      elements.reloadKoSelect.textContent = '选择 KO';
+      elements.reloadKoAction.textContent = '热重载';
+      state.koReloadFailed = false;
+      showToastMessage(String(result).trim() || 'KO 已热重载并验证');
+      await reload();
+    } catch (error) {
+      state.koReloadFailed = true;
+      showToastMessage(`KO 热重载失败：${error.message || '未知错误'}`);
+      elements.reloadKoConfirm.textContent = '重试热重载';
+    } finally {
+      state.koReloading = false;
+      elements.reloadKoConfirm.disabled = false;
+      elements.reloadKoCancel.disabled = false;
+      elements.reloadKoAction.disabled = false;
+      elements.reloadKoSelect.disabled = false;
+      if (elements.reloadKoConfirm.textContent !== '重试热重载') {
+        elements.reloadKoConfirm.textContent = '确认热重载';
+      }
+    }
   }
 
   function openSheet(app) {
@@ -529,6 +618,16 @@
       });
     }
     elements.saveButton.addEventListener('click', saveRate);
+    elements.reloadKoSelect.addEventListener('click', () => elements.reloadKoFile.click());
+    elements.reloadKoAction.addEventListener('click', openKoReloadDialog);
+    elements.reloadKoFile.addEventListener('change', () => stageKoFile(elements.reloadKoFile.files?.[0]));
+    elements.reloadKoCancel.addEventListener('click', () => {
+      if (!state.koReloading) elements.reloadKoDialog.close();
+    });
+    elements.reloadKoDialog.addEventListener('cancel', event => {
+      if (state.koReloading) event.preventDefault();
+    });
+    elements.reloadKoConfirm.addEventListener('click', confirmKoReload);
     document.getElementById('sheet-close').addEventListener('click', closeSheet);
     document.getElementById('cancel-button').addEventListener('click', closeSheet);
     elements.sheetBackdrop.addEventListener('click', event => {
@@ -591,6 +690,16 @@
         }
         state.coloros = fields.coloros || '';
         state.readonly = fields.profile !== 'legacy' || fields.readonly !== '0';
+        state.hotReloadKo = fields.hot_reload_ko === '1';
+        state.koReloadReady = fields.ko_reload_ready === '1';
+        state.koReloadFailed = fields.ko_reload_failed === '1';
+        if (fields.ko_candidate === '1') {
+          elements.reloadKoSelect.textContent = '替换测试 KO';
+          elements.reloadKoAction.textContent = '热重载测试 KO';
+        }
+        if (state.koReloadFailed) {
+          showToastMessage('上次 KO 热重载未完成，请检查状态或重试');
+        }
         break;
       } catch (error) {
         if (attempt === INIT_RETRIES) {

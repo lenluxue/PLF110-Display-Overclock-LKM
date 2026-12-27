@@ -225,6 +225,10 @@ if __name__=='__main__':
                 data=z.read(name)
                 for token in (b'confirm-screen', b'plf_trial_state', b'.200-pending', b'.200-confirmed', b'trial-card', b'trial-note', b'test4'):
                     assert token not in data, (name, token)
+        assert 'webroot/css/base.css' in z.namelist()
+        assert '.reload-ko-hint' in z.read('webroot/css/base.css').decode()
+        assert 'reload-ko-dialog' in z.read('webroot/index.html').decode()
+        assert 'reload-ko' in z.read('webroot/api.sh').decode()
         for name in ('normal','late','bad','upgrade','disabled','drift','corrupt','missing_mode','label_fail','mount_fail','invisible','ignored'):
             check(base,z,case=name)
         for ver in ('157','134','118','115'):

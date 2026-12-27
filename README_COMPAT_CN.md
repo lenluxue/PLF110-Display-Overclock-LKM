@@ -1,4 +1,4 @@
-# PLF110 · 290 开机前注入本地测试版
+# PLF110 · 291 热重载本地测试版
 
 所有已支持内核 `6.1.172/157/134/118/115` 均在 HWC/SurfaceFlinger 启动前尝试注入，每次启动检查面板、connector、内核枚举和启动时序。失败或错过时机不晚期补注入、不重启 HWC。`6.1.157/134/118/115` 仍保留旧版策略、WebUI、Zygisk 和背光补偿；只有 `6.1.172` 使用只读的 ColorOS 17 安全策略。未知内核仍拒绝安装。路由不依赖可修改的机型名或系统版本字符串。
 
@@ -6,8 +6,17 @@
 
 - `display-compat.sh` 继续以策略区分 `6.1.172=early200`、`6.1.157/134/118/115=legacy`；另将这些 profile 的 KO 注入统一提前到 post-fs-data，并且只尝试一次。旧内核策略配置不变。
 - 安装时旧属性和 Zygisk 组件仍只对 `legacy` 恢复。所有内核均不在开机后补载 KO、不再次 enable、不重启 HWC；旧内核在提前注入验证成功后启动原有应用策略/刷新率维护/背光补偿 worker。
-- `module.prop` 使用 `version=1.12.2-144-290-pre-hwc-test`、`versionCode=290`；描述和 `updateJson` 保持不变。未上传发布、未改远程更新信息，也未自动安装或重启手机。
+- `module.prop` 使用 `version=1.12.2-144-291-hotreload-test`、`versionCode=291`；描述和 `updateJson` 保持不变。未上传发布、未改远程更新信息，也未自动安装或重启手机。
 - 原 KO 与 XML 校验条件不变。旧内核的驱动就绪时刻和原厂 XML 可能不同，不能承诺每个版本均成功枚举或放宽默认渲染上限。模拟测试仅验证控制流，不等于真机兼容验证。
+
+## WebUI KO 热重载（临时 Root，测试）
+
+- 仅 `legacy` 内核且当前 KO 已完整启用时显示入口。WebUI 通过 KernelSU 的 root 执行；不需要另开终端。
+- 选择 `.ko` 后，文件以 16 KiB 分块上传到 `/data/adb/plf110_display_oc/ko-upload`，校验 AArch64 ELF 与模块名后暂存为 `PLF110_Display_OC.ko.next`。不强制校验 vermagic，实际是否可加载由 `insmod` 决定。
+- 热重载先把 `peak_refresh_rate`/`user_refresh_rate` 临时设为 120，等待 KO 状态确认 `data_rate=1162`、`hopping=0`、`d_rate=0`，才写 `enable=0` 并 `rmmod`。如果 20 秒内没有确认回到 stock link，操作直接失败，不卸载 KO。
+- 新 KO 加载后写 DSI `detect` 触发面板捕获，再 `enable=1`，要求 `captured=1`、`modes=5`、`mtk_modes=5`、`last_error=0`。成功后恢复原刷新率设置并删除测试 KO 暂存文件。
+- 失败时先停用/卸载新 KO，恢复旧 KO 文件并重新加载、枚举、启用；恢复成功也会保留失败标记，WebUI 会提示上次热重载未完成。恢复失败时刷新率上限保留 120Hz，请重启手机。整个流程不重启 HWC/SurfaceFlinger。
+- 热重载只替换 KO，不会改变应用策略、Zygisk 或背光配置。若当前内核本身存在链路钩子不触发问题，热重载不会修复它，只能用于测试新的 KO。
 
 ## Stable-289 正式版基线（历史说明）
 
@@ -25,7 +34,7 @@
 1. 请备份重要数据，准备好 KernelSU 安全模式。超频仍可能导致闪屏、黑屏或无法启动。建议先将刷新率调回标准或 120 Hz，关闭其他强制刷新率模块。旧版本写入的设置和 XML 可能仍存在。
 2. 用 KernelSU 安装 ZIP，音量上键确认，下键或超时取消。检查模块已启用，手动重启即可。不要另行重启 HWC、SurfaceFlinger 或 Zygote。
 3. WebUI → 状态分别检查内核/框架 144 Hz 档位与默认渲染上限；也可查启动日志 `early200: framework default=144.0 peak=144.0 default_vote=144.0`。原厂 XML 不匹配时默认上限可能仍为 121，不代表内核一定没注入。切回游戏实战后再采样，打开 WebUI 会改变前台场景。
-4. 本版没有因未确认而触发的下次启动回退。遇到黑屏或启动异常，请用 KernelSU 安全模式禁用模块后重启，不要热卸载 KO。若已备份 287 安装包且只需回退渲染改动，可覆盖安装 287 后重启。
+4. 本版没有因未确认而触发的下次启动回退。遇到黑屏或启动异常，请用 KernelSU 安全模式禁用模块后重启，不要手动 `rmmod`。需要测试新 KO 时使用 WebUI 热重载，并按提示先确认回到 120Hz。若已备份 287 安装包且只需回退渲染改动，可覆盖安装 287 后重启。
 5. 如缺少档位，可检查 `/data/adb/plf110_display_oc.log` 中最近一次启动的 `profile=`、`early200:` 和 `internal mode records`。
 
 ## 实现与边界
@@ -42,6 +51,7 @@
 
 ```sh
 sh scripts/test_profile_host.sh
+python3 scripts/test_ko_reload.py
 python3 scripts/package_compat.py --base /path/to/PLF110-144-v1.12.2-Stable-285.zip compat.zip
 python3 scripts/test_compat_zip.py compat.zip
 ```

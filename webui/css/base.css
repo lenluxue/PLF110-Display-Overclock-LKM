@@ -590,6 +590,18 @@ html[data-theme="dark"] .sw-soft  {
   min-width: 0;
 }
 
+.reload-ko-hint {
+  flex-wrap: wrap;
+}
+
+.reload-ko-actions {
+  display: flex;
+  flex: none;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 6px;
+}
+
 .reload-button {
   min-height: 40px;
   flex: none;
