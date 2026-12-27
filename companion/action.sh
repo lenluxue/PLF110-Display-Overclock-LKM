@@ -84,7 +84,8 @@ else
     layer_framework=fail
 fi
 
-# Verdict: do not suggest an HWC restart on .200. It also restarts SF/zygote.
+# Never suggest an HWC restart: it can also restart SurfaceFlinger/Zygote and
+# every supported profile now attempts the module before the composer starts.
 if [ "$PROFILE" = unsupported ]; then
     verdict="机型或内核不在支持范围；未注入"
 elif [ "$PROFILE" = early200 ]; then
@@ -106,7 +107,7 @@ elif [ "$PROFILE" = early200 ]; then
 elif [ "$layer_kernel" = "fail" ]; then
     verdict="内核未注入 144 模式，先看 data_rate 与 stage"
 elif [ "$layer_framework" = "fail" ]; then
-    verdict="内核有 144，框架未枚举：多半是 HWC 未重载"
+    verdict="内核有 144，框架未枚举：本次提前注入未被框架读到；不要重启 HWC"
 elif [ "$layer_xml" = "fail" ]; then
     verdict="框架已认到 144，但原厂配置上限未放宽"
 elif [ "$layer_settings" = "fail" ]; then

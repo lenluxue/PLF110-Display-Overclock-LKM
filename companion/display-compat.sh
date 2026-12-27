@@ -5,10 +5,10 @@ PLF_DSI=/sys/class/drm/card0-DSI-1
 
 plf_profile() {
     kernel=$(uname -r)
-    # Select the early/no-HWC-restart route by 6.1.172 kernel version, not by
-    # spoofable product or ColorOS build labels. ColorOS 16 builds ending in
-    # .200 with older kernels stay on the legacy route. The early route itself
-    # still verifies the panel, connector, mode table, and pre-HWC timing.
+    # Keep policy profiles separate from injection timing. 6.1.172 uses the
+    # ColorOS-17-safe early profile; the older profiles retain their policy
+    # assets and workers, but their KO is also attempted before HWC/SF starts.
+    # Routing is by kernel version only, never by spoofable build labels.
     case "${kernel%%-*}" in
         6.1.172) echo early200 ;;
         6.1.157|6.1.134|6.1.118|6.1.115) echo legacy ;;
@@ -26,12 +26,47 @@ plf_before_composer() {
     [ "$(getprop sys.boot_completed)" != 1 ]
 }
 
+plf_quarantine_active_asset() {
+    asset=$1
+    active="$MODDIR/$asset"
+    inactive="$MODDIR/legacy-$asset"
+    [ -e "$active" ] || [ -L "$active" ] || return 0
+    if [ ! -e "$inactive" ] && [ ! -L "$inactive" ]; then
+        mv "$active" "$inactive" || return 1
+        return 0
+    fi
+    if [ -f "$active" ] && [ -f "$inactive" ] && cmp -s "$active" "$inactive"; then
+        rm -f "$active"
+        return $?
+    fi
+    migration_dir=/data/adb/plf110_display_oc/legacy-migration
+    mkdir -p "$migration_dir" 2>/dev/null || return 1
+    chmod 0700 "$migration_dir" 2>/dev/null
+    migration_file="$migration_dir/${asset}.${BOOT_ID:-unknown}.$$"
+    mv "$active" "$migration_file" || return 1
+    chmod 0600 "$migration_file" 2>/dev/null
+    return 0
+}
+
+plf_kernel_injection_ready() {
+    [ -r "$PLF_PARAMS/status" ] || return 1
+    status=$(cat "$PLF_PARAMS/status" 2>/dev/null) || return 1
+    for field in 'installed=1' 'captured=1' 'modes=5' 'mtk_modes=5' 'last_error=0'; do
+        case " $status " in *" $field "*) ;; *) return 1 ;; esac
+    done
+    return 0
+}
+
 # Only called from blocking post-fs-data, never by the late service or UI.
-plf_try_early200() {
-    plf_before_composer || { echo 'early200: HWC/SF already started'; return 1; }
+# Every supported kernel uses this one pre-HWC module injection attempt. The
+# policy profile remains separate: legacy kernels keep their policy assets and
+# workers, while early200 keeps its read-only framework path.
+plf_try_early_injection() {
+    profile=$(plf_profile)
+    plf_before_composer || { echo "$profile: HWC/SF already started"; return 1; }
     [ -d /sys/bus/mipi-dsi/drivers/aa600_p_3_a0025_vdo_panel/1420a000.dsi0.1 ] &&
         [ -w "$PLF_DSI/status" ] || {
-        echo 'early200: AA600 connector not ready'; return 1;
+        echo "$profile: AA600 connector not ready"; return 1;
     }
     # Before the first probe, DRM can report unknown on a bound DSI panel.
     case "$(cat "$PLF_DSI/status")" in connected|unknown) ;; *) return 1 ;; esac
@@ -45,19 +80,22 @@ plf_try_early200() {
             plf_before_composer && printf 'detect\n' > "$PLF_DSI/status" || return 1
             status=$(cat "$PLF_PARAMS/status") || return 1 ;;
     esac
-    echo "early200: after probe $status"
+    echo "$profile: after probe $status"
     case " $status " in
         *' installed=0 captured=1 '*' modes=4 mtk_modes=4 '*' hopping=0 d_rate=0 '*' validation=0 '*' last_error=0 '*) ;;
         *) return 1 ;;
     esac
     plf_before_composer && printf '1\n' > "$PLF_PARAMS/enable" || return 1
     status=$(cat "$PLF_PARAMS/status") || return 1
-    echo "early200: after enable $status"
+    echo "$profile: after enable $status"
     case " $status " in
         *' installed=1 captured=1 '*' modes=5 mtk_modes=5 '*' last_error=0 '*) return 0 ;;
         *) return 1 ;;
     esac
 }
+
+# Compatibility alias for local tooling that still calls the old helper name.
+plf_try_early200() { plf_try_early_injection "$@"; }
 
 # Parse only actual mode records belonging to the internal 1080x2392 panel.
 # Ignore saved mUserPreferredMode, requested rates and external displays.
@@ -103,10 +141,8 @@ plf_has_144() {
 }
 
 plf_can_reload_hwc() {
-    [ "$(plf_profile)" = legacy ] &&
-        [ ! -e "$MODDIR/disable" ] && [ ! -e "$MODDIR/remove" ] &&
-        [ "$(getprop sys.boot_completed)" = 1 ] &&
-        [ "$(getprop init.svc.bootanim)" = stopped ] &&
-        [ "$(getprop init.svc.vendor.hwcomposer-3-2)" = running ] &&
-        pidof surfaceflinger >/dev/null 2>&1
+    # HWC/SF restart is intentionally disabled for every profile. The module
+    # is injected before the composer starts; a late restart can also restart
+    # SurfaceFlinger and Zygote and is not a safe fallback.
+    return 1
 }

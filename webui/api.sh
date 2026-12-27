@@ -542,8 +542,7 @@ case "$1" in
     list) shift; list_config "$@" ;;
     device) device_info ;;
     reload-hwc)
-        plf_can_reload_hwc || fail "当前不能重启 HWC"
-        setprop ctl.restart vendor.hwcomposer-3-2 || fail "HWC 重启请求失败" ;;
+        fail "模块已改为开机前注入；禁止重启 HWC/SurfaceFlinger" ;;
     set) [ "$#" -eq 3 ] || fail "参数无效"; set_config "$2" "$3" ;;
     restore) restore_config ;;
     boot-apply) apply_managed_overrides || fail "开机重放 WebUI 策略失败" ;;

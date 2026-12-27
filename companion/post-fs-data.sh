@@ -42,11 +42,13 @@ PROFILE=$(plf_profile)
 echo "[$(date '+%F %T')] profile=$PROFILE build=$(getprop ro.build.display.id) kernel=$(uname -r)"
 [ ! -e "$MODDIR/disable" ] && [ ! -e "$MODDIR/remove" ] || exit 0
 # An OTA may leave legacy assets active. Quarantine them before Zygote
-# starts. Never replace a staged asset or enable legacy policy on .200.
+# starts. Never replace a staged asset or enable legacy policy on early routes.
 if [ "$PROFILE" != legacy ]; then
     for asset in system.prop zygisk; do
-        [ -e "$MODDIR/$asset" ] || continue
-        [ ! -e "$MODDIR/legacy-$asset" ] && mv "$MODDIR/$asset" "$MODDIR/legacy-$asset" || exit 1
+        plf_quarantine_active_asset "$asset" || {
+            echo "[$(date '+%F %T')] failed to quarantine active legacy asset=$asset"
+            exit 1
+        }
     done
 fi
 # Bind a single, verified file outside KernelSU's auto-mount tree. Never edit
@@ -78,18 +80,27 @@ plf_mount_render_config() {
     echo 'early200: display XML bound; requested default/peak=144/144, awaiting framework readback'
 }
 
+# This branch runs before any policy/setup code below. It is the sole module
+# injection attempt for all supported profiles; do not defer to service.
 case "$PROFILE" in
-    early200)
-        if plf_try_early200; then
-            echo 'early200: kernel reports five modes; awaiting actual internal enumeration'
-            plf_mount_render_config || echo 'early200: render override not verified; no further action'
+    early200|legacy)
+        # Every supported kernel gets one blocking pre-HWC module attempt.
+        # Only the early200 policy profile also binds the checked vendor XML;
+        # legacy kernels continue through their existing policy setup below.
+        EARLY_INJECTION_ATTEMPTED=1
+        if plf_try_early_injection; then
+            EARLY_INJECTION_READY=1
+            echo "$PROFILE: kernel reports five modes; continuing policy setup"
+            if [ "$PROFILE" = early200 ]; then
+                plf_mount_render_config || echo 'early200: render override not verified; no further action'
+            fi
         else
-            echo 'early200: no verified early injection; no late retry or restart'
+            echo "$PROFILE: no verified early injection; no late retry or restart"
         fi
-        exit 0 ;;
-    legacy) ;;
+        ;;
     *) echo 'unsupported PLF110 build/kernel; no injection'; exit 0 ;;
 esac
+[ "$PROFILE" = early200 ] && exit 0
 
 POLICY_DEFAULT_RATE_ID="3-1-2-3"
 POLICY_VIDEO_RATE_ID="2-2-2-2"
@@ -549,6 +560,7 @@ prepare_game_user_overrides() {
 
 start_boot_capture
 
+if [ "$PROFILE" = legacy ] && [ "$EARLY_INJECTION_READY" = 1 ]; then
 if [ -r "$FEATURE_SOURCE" ] && [ -e "$FEATURE_TARGET" ]; then
     mount --bind "$FEATURE_SOURCE" "$FEATURE_TARGET"
     feature_rc=$?
@@ -557,7 +569,7 @@ else
     echo "[$(date '+%F %T')] Oplus feature source/target unavailable source=$FEATURE_SOURCE target=$FEATURE_TARGET"
 fi
 
-if [ -r "$OEM_CONFIG_SOURCE" ]; then
+if [ "$PROFILE" = legacy ] && [ -r "$OEM_CONFIG_SOURCE" ]; then
     mkdir -p "$STATE_DIR"
     chmod 0700 "$STATE_DIR" 2>/dev/null
 
@@ -672,44 +684,12 @@ if [ -r "$OEM_CONFIG_SOURCE" ]; then
         echo "[$(date '+%F %T')] WebUI app overrides skipped policy_mode=$policy_mode"
     fi
 fi
-
-if [ ! -d /sys/module/PLF110_Display_OC ]; then
-    insmod "$MODDIR/PLF110_Display_OC.ko"
-    echo "[$(date '+%F %T')] early insmod rc=$?"
 else
-    echo "[$(date '+%F %T')] early module already loaded"
+    echo "[$(date '+%F %T')] legacy policy setup skipped: pre-HWC module injection not verified"
 fi
 
-if [ ! -r /sys/module/PLF110_Display_OC/parameters/status ]; then
-    echo "[$(date '+%F %T')] early status unavailable; late service will retry"
-    exit 0
-fi
-
-i=0
-while [ "$i" -lt 4 ]; do
-    status=$(cat /sys/module/PLF110_Display_OC/parameters/status 2>/dev/null)
-    echo "[$(date '+%F %T')] early status $status"
-    case "$status" in
-        *installed=1*"modes=5"*"mtk_modes=5"*)
-            echo "[$(date '+%F %T')] early injection already ready"
-            exit 0
-            ;;
-        *captured=1*)
-            echo 1 > /sys/module/PLF110_Display_OC/parameters/enable
-            rc=$?
-            status=$(cat /sys/module/PLF110_Display_OC/parameters/status 2>/dev/null)
-            echo "[$(date '+%F %T')] early enable rc=$rc status $status"
-            case "$status" in
-                *installed=1*"modes=5"*"mtk_modes=5"*)
-                    echo "[$(date '+%F %T')] early injection ready before HWC"
-                    exit 0
-                    ;;
-            esac
-            ;;
-    esac
-    i=$((i + 1))
-    sleep 1
-done
-
-echo "[$(date '+%F %T')] early injection deferred to late service"
+# The one pre-HWC attempt was performed before policy setup above. Never load
+# or enable the module again from post-fs-data or service, and never restart
+# HWC as a fallback.
+echo "[$(date '+%F %T')] early injection attempted=$EARLY_INJECTION_ATTEMPTED ready=$EARLY_INJECTION_READY; no late retry or HWC restart"
 exit 0

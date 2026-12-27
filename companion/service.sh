@@ -302,29 +302,6 @@ accept_policy_after_boot() {
     rm -f "$GUARD_PENDING"
 }
 
-restart_vendor_hwc_after_boot() {
-    plf_can_reload_hwc || { echo 'HWC reload not allowed'; return 0; }
-    boot_marker="$STATE_DIR/hwc_restart.$BOOT_ID"
-    if [ -e "$boot_marker" ]; then
-        echo "[$(date '+%F %T')] vendor HWC restart already done for boot=$BOOT_ID"
-        return 0
-    fi
-    mkdir -p "$STATE_DIR"
-    : > "$boot_marker"
-    chmod 0600 "$boot_marker" 2>/dev/null
-
-    echo "[$(date '+%F %T')] restarting vendor HWC after boot completed (boot=$BOOT_ID)"
-    setprop ctl.restart vendor.hwcomposer-3-2
-    echo "[$(date '+%F %T')] vendor HWC restart rc=$? sf_pid=$(pidof surfaceflinger 2>/dev/null | tr ' ' ',')"
-    sleep 10
-    echo "[$(date '+%F %T')] framework refresh rates after HWC restart: $(plf_internal_rates | tr '\n' ',')"
-    if display_has_144; then
-        echo "[$(date '+%F %T')] framework sees 144Hz after HWC restart"
-    else
-        echo "[$(date '+%F %T')] framework does not list 144Hz after HWC restart"
-    fi
-}
-
 start_brightness_compensation() {
     if ! display_has_144; then
         echo "[$(date '+%F %T')] brightness compensation skipped: framework 144Hz absent"
@@ -355,61 +332,17 @@ post_boot_display_check() {
         else echo 'early200: internal 144 not found; no restart'; fi
         return 0
     fi
+    if ! plf_kernel_injection_ready; then
+        status=$(cat "$PLF_PARAMS/status" 2>/dev/null)
+        echo "[$(date '+%F %T')] legacy policy workers skipped: pre-HWC module injection not verified status=${status:-unavailable}"
+        return 0
+    fi
+    maintain_app_request_respect &
     accept_policy_after_boot
     raise_global_refresh_ceiling
     maintain_global_refresh_ceiling &
     echo "[$(date '+%F %T')] global refresh ceiling maintenance scheduled"
-    restart_vendor_hwc_after_boot
     start_brightness_compensation
-}
-
-start_display_oc() {
-    snapshot_runtime service_entry
-
-    if [ ! -d /sys/module/PLF110_Display_OC ]; then
-        insmod "$MODDIR/PLF110_Display_OC.ko"
-        echo "[$(date '+%F %T')] insmod rc=$?"
-    else
-        echo "[$(date '+%F %T')] module already loaded"
-    fi
-
-    captured=0
-    i=0
-    while [ "$i" -lt 90 ]; do
-        if [ -r /sys/module/PLF110_Display_OC/parameters/status ]; then
-            status=$(cat /sys/module/PLF110_Display_OC/parameters/status)
-            echo "[$(date '+%F %T')] status $status"
-            case "$status" in
-                *captured=1*) captured=1; break ;;
-            esac
-        fi
-        i=$((i + 1))
-        sleep 1
-    done
-
-    if [ "$captured" -ne 1 ]; then
-        echo "[$(date '+%F %T')] capture timeout"
-        return 1
-    fi
-
-    echo 1 > /sys/module/PLF110_Display_OC/parameters/enable
-    echo "[$(date '+%F %T')] enable rc=$?"
-    status=$(cat /sys/module/PLF110_Display_OC/parameters/status)
-    echo "[$(date '+%F %T')] enabled $status"
-    snapshot_runtime after_enable
-
-    case "$status" in
-        *installed=1*"modes=5"*"mtk_modes=5"*)
-            echo "[$(date '+%F %T')] composer restart skipped: hotplug-only mode"
-            ;;
-        *)
-            echo "[$(date '+%F %T')] install verification failed"
-            return 1
-            ;;
-    esac
-
-    post_boot_display_check
-    echo "[$(date '+%F %T')] worker done"
 }
 
 if [ "$PROFILE" = early200 ]; then
@@ -418,7 +351,6 @@ if [ "$PROFILE" = early200 ]; then
     exit 0
 fi
 start_capture_cleanup
-start_display_oc &
-maintain_app_request_respect &
-echo 'legacy: display and app-request workers launched'
+post_boot_display_check &
+echo 'legacy: early injection attempted; existing policy workers start only after ready-state verification; no late injection or HWC restart'
 exit 0

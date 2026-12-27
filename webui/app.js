@@ -30,7 +30,6 @@
     overlayNavigation: null,
     readonly: true,
     coloros: '',
-    pendingReload: false,
   };
 
   const elements = {
@@ -52,7 +51,6 @@
     rateOptions: document.getElementById('rate-options'),
     saveButton: document.getElementById('save-button'),
     reloadHint: document.getElementById('reload-hint'),
-    reloadButton: document.getElementById('reload-button'),
     readonlyBanner: document.getElementById('readonly-banner'),
     toast: document.getElementById('toast'),
     restoreDialog: document.getElementById('restore-dialog'),
@@ -451,10 +449,10 @@
   }
 
   async function saveRate() {
-    // 只读模式（ColorOS 17）直接拒绝：API 写文件成功但系统要重启才重载，
+    // 只读模式（ColorOS 17）直接拒绝：系统接管应用刷新率策略，
     // 保存只会造成「显示成功、实际无效」的误导。
     if (state.readonly) {
-      showToastMessage('ColorOS 17 只读模式：配置需重启显示服务才生效，已禁用保存');
+      showToastMessage('ColorOS 17 只读模式：应用刷新率策略由系统管理');
       return;
     }
     if (!state.activeApp || !state.selectedRate) return;
@@ -466,8 +464,8 @@
       await runApi('set', app.packageName, savedRate);
       closeSheet();
       await reload();
-      // ColorOS reads the override list at boot, so the file alone changes nothing.
-      state.pendingReload = true;
+      // ColorOS reads the override list at boot. Restarting HWC can cascade to
+      // SurfaceFlinger/Zygote, so require a full phone reboot instead.
       elements.reloadHint.hidden = false;
       showToastMessage(`${app.label} · ${rateLabel(savedRate)} 已保存`);
     } catch (error) {
@@ -573,28 +571,6 @@
       onBack: key => { if (key === 'restore') closeRestoreDialog(); else if (key === 'sheet') closeSheet(); },
     });
   }
-  if (elements.reloadButton) {
-    elements.reloadButton.addEventListener('click', async () => {
-      if (state.readonly || !state.pendingReload) {
-        showToastMessage('当前无需或不允许重启 HWC');
-        return;
-      }
-      elements.reloadButton.disabled = true;
-      elements.reloadButton.textContent = '重启中';
-      try {
-        await runApi('reload-hwc');
-        state.pendingReload = false;
-        elements.reloadHint.hidden = true;
-        showToastMessage('已提交显示服务重启请求');
-      } catch (error) {
-        showToastMessage(error.message || '重启失败');
-      } finally {
-        elements.reloadButton.disabled = false;
-        elements.reloadButton.textContent = '重启显示服务';
-      }
-    });
-  }
-
   bindEvents();
 
   // Probe the device first: ColorOS 17 is read-only, and the list must not offer

@@ -55,7 +55,8 @@ def main():
     # Keep the flashable archive free of source-only and obsolete release notes.
     files.pop('README_165.md', None)
     # KernelSU's system.prop is consumed before post-fs-data. Keep the old
-    # bridge inactive in the ZIP; the installer reactivates it on legacy.
+    # bridge inactive in the ZIP; legacy policy profiles reactivate it during
+    # install while module injection is attempted early on every supported one.
     files['legacy-system.prop'] = files.pop('system.prop')
     files['legacy-zygisk/arm64-v8a.so'] = files.pop('zygisk/arm64-v8a.so')
 

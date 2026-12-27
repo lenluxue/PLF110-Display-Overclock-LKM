@@ -15,16 +15,16 @@ No WebUI confirmation is required. Keep KernelSU safe mode available to disable 
 
 ## Current release
 
-**Stable-289**: Retains the original 1.12.2 series and custom module description, and restores its `updateJson` address. If your installed 288 lacks an update URL, install 289 manually once.
+**Local pre-HWC test build 290**: Identified as `1.12.2-144-290-pre-hwc-test`. Keeps the custom module description and `updateJson`. This change is not published; the official download links above do not contain it.
 
-Kernel 6.1.172 uses the pre-HWC injection path and never restarts HWC; panel, connector, boot timing and mode checks still gate activation. Kernels 6.1.157/134/118/115 use the legacy path. Routing is by kernel version only, not spoofable product/build labels; a ColorOS 16 `.200` build on an older kernel stays on legacy.
+All supported kernels (`6.1.172/157/134/118/115`) attempt module injection before HWC/SurfaceFlinger starts. A failed or late attempt is not retried after boot, and HWC is never restarted. Panel, connector, boot timing and mode checks still gate activation. Older kernels start their legacy application-policy, Zygisk and brightness workers only after the early injection is verified; 6.1.172 retains its read-only ColorOS 17 policy and exact stock XML bind guard. Unknown kernels remain unsupported. The older-kernel KO ABI has not been validated for this earlier timing and may be rejected; keep KernelSU safe mode available.
 
 See [Stable-285 WebUI](docs/Stable-285-WebUI.md) for the design notes and layout.
 
 ## Compatibility and risks
 
-PLF110 / MT6989 baseline; tested software environments include ColorOS 17 and ColorOS 16.1.
-The legacy branch accepts 6.1.157, 6.1.134, 6.1.118 and 6.1.115; matching these numbers does not prove ABI compatibility.
+PLF110 / MT6989 baseline. Previous official-release testing does not validate this local test build.
+Accepted kernels are 6.1.172, 6.1.157, 6.1.134, 6.1.118 and 6.1.115; matching version numbers does not prove ABI compatibility or successful pre-HWC activation. The older kernels still need reboot-time device verification.
 
 Overclocking may cause flicker, corruption, black screens or boot failures. Keep a way to disable the module.
 The brightness gain is a device-specific visual calibration, not a guarantee across all brightness, HDR and fingerprint states.

@@ -1,7 +1,7 @@
 #!/system/bin/sh
 
 ui_print " "
-ui_print "  PLF110·144 · Stable-289"
+ui_print "  PLF110·144 · 290 开机前注入测试版"
 ui_print "  lenluxue"
 ui_print " "
 
@@ -38,8 +38,10 @@ PROFILE=$(plf_profile)
 case "$PROFILE" in
     early200)
         ui_print "- 请先将系统刷新率调回标准或 120 Hz，准备好 KernelSU 安全模式"
+        ui_print "- 6.1.172 在 HWC/SF 启动前尝试；失败不晚期补注入、不重启 HWC"
         ;;
     legacy)
+        ui_print "- 旧内核也在 HWC/SF 启动前尝试；保留应用策略和背光补偿，不晚期补注入、不重启 HWC"
         ;;
     *) abort "仅支持内核6.1.172/157/134/118/115" ;;
 esac
@@ -49,10 +51,10 @@ if ! volume_key_choice "已了解风险，确定安装？" 15 no; then
     abort "已取消安装"
 fi
 
-# The package keeps the old global-refresh bridge under inactive names. Select
-# the original names only on the known older kernels before the next boot.
+# Keep the old bridge active only for legacy policy profiles. The module itself
+# is injected by post-fs-data before HWC/SF for every supported profile.
 for asset in system.prop zygisk; do
-    [ ! -e "$MODDIR/$asset" ] || abort "安装目录存在残留 $asset，请使用干净安装目录"
+    plf_quarantine_active_asset "$asset" || abort "无法迁移旧组件 $asset"
     [ -e "$MODDIR/legacy-$asset" ] || abort "缺少组件 $asset"
     if [ "$PROFILE" = legacy ]; then
         mv "$MODDIR/legacy-$asset" "$MODDIR/$asset" || abort "无法启用组件 $asset"

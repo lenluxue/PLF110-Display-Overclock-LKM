@@ -23,7 +23,10 @@ getprop) case "$1" in
     ro.build.version.oplusrom) echo "$ROM" ;;
     sys.boot_completed) echo "$UP" ;;
     init.svc.bootanim) echo stopped ;;
-    init.svc.vendor.hwcomposer-3-2|init.svc.surfaceflinger) [ "$UP" = 1 ] && echo running || echo stopped ;;
+    init.svc.vendor.hwcomposer-3-2|init.svc.surfaceflinger)
+        if [ "$UP" = 1 ] || [ "$CASE" = hwc_running ] || [ "$CASE" = sf_running ]; then echo running; else echo stopped; fi ;;
+    ro.boottime.vendor.hwcomposer-3-2) [ "$CASE" != hwc_started ] || echo 123 ;;
+    ro.boottime.surfaceflinger) [ "$CASE" != sf_started ] || echo 456 ;;
     esac ;;
 uname) echo "$KERNEL" ;;
 pidof) echo 42 ;;
@@ -36,13 +39,15 @@ mount)
     cp "$2" "$3" ;;
 umount) echo unexpected-umount >> "$FAKE/trace" ;;
 getevent) echo 'EV_KEY KEY_VOLUMEUP DOWN' ;;
-insmod) echo insmod >> "$FAKE/trace"; mkdir -p "$FAKE/sys/module/PLF110_Display_OC/parameters"; touch "$FAKE/sys/module/PLF110_Display_OC/parameters/status"
+insmod) echo insmod >> "$FAKE/trace"
+    [ "$CASE" != insmod_fail ] || exit 1
+    mkdir -p "$FAKE/sys/module/PLF110_Display_OC/parameters"; touch "$FAKE/sys/module/PLF110_Display_OC/parameters/status"
     if [ "$CASE" != missing_mode ]; then echo 'id=4 1080x2392@144 clock=464486 custom=1' > "$FAKE/sys/module/PLF110_Display_OC/parameters/modes"; fi ;;
 cat) case "$1" in
     */parameters/status)
         if [ -s "${1%/*}/enable" ]; then echo "$GOOD"
         elif [ "$(/bin/cat "$FAKE/sys/class/drm/card0-DSI-1/status")" = detect ]; then
-            echo "installed=0 captured=1 hooks=0/3 modes=$COUNT mtk_modes=4 panel_enums=0 hopping=0 d_rate=0 stage=0 validation=0 last_rebuild_error=0 last_error=0"
+            echo "installed=0 captured=$CAPTURED hooks=0/3 modes=$COUNT mtk_modes=$MTK_COUNT panel_enums=0 hopping=$HOPPING d_rate=0 stage=0 validation=$VALIDATION last_rebuild_error=0 last_error=$LAST_ERROR"
         else echo 'installed=0 captured=0 hooks=0/3 modes=0 mtk_modes=0'; fi ;;
     *) exec /bin/cat "$@" ;; esac ;;
 dumpsys) echo ' DisplayDeviceInfo{"Built-in": uniqueId="local:1", type INTERNAL, state ON}'
@@ -97,7 +102,12 @@ def check(base, archive, kernel=KERNEL, build=BUILD, rom='V17.0.0', case='normal
     binds=home/'binds'; binds.touch()
     trace = home/'trace'; trace.touch()
     env = dict(os.environ, PATH=str(tools)+':/usr/bin:/bin', MODPATH=str(mod), FAKE=str(home), CASE=case, PANEL=str(panel), BUILD=build, MODEL=model,
-               KERNEL=kernel, ROM=rom, GOOD=GOOD, UP='1' if case=='late' else '0', COUNT='3' if case=='bad' else '4', RATE='120.0')
+               KERNEL=kernel, ROM=rom, UP='1' if case in ('late','hwc_running','sf_running') else '0',
+               COUNT='3' if case=='bad' else '4', RATE='120.0',
+               CAPTURED='0' if case=='uncaptured' else '1',
+               MTK_COUNT='3' if case=='bad_mtk' else '4', HOPPING='1' if case=='hopping' else '0',
+               VALIDATION='1' if case=='validation' else '0', LAST_ERROR='-22' if case=='kernel_error' else '0',
+               GOOD=GOOD.replace('modes=5 mtk_modes=5', 'modes=4 mtk_modes=4') if case=='bad_enable' else GOOD)
     def run(*argv, reject=False):
         p = subprocess.run(['sh', *argv], env=env, capture_output=True, text=True, timeout=5)
         assert (p.returncode != 0) == reject, (case, argv, p.returncode, p.stdout, p.stderr)
@@ -113,15 +123,44 @@ def check(base, archive, kernel=KERNEL, build=BUILD, rom='V17.0.0', case='normal
     major=kernel.split('-',1)[0]
     if major in ('6.1.157','6.1.134','6.1.118','6.1.115'):
         assert (mod/'system.prop').is_file() and (mod/'zygisk/arm64-v8a.so').is_file()
-        env['UP']='1'
         assert 'profile=legacy' in run(api,'device')
-        run(api,'reload-hwc',reject=rom.startswith('V17'))
-        if not rom.startswith('V17'): assert trace.read_text()=='setprop ctl.restart vendor.hwcomposer-3-2\n'
+        run(api,'reload-hwc',reject=True)
+        assert not trace.read_text()
+        status=home/'sys/class/drm/card0-DSI-1/status'
+        if case not in ('no_panel','disconnected'):
+            (home/'sys/bus/mipi-dsi/drivers/aa600_p_3_a0025_vdo_panel/1420a000.dsi0.1').mkdir(parents=True)
+            status.parent.mkdir(parents=True)
+            status.write_text('disconnected\n' if case=='disconnected' else 'unknown\n')
+        if case=='disable_flag': (mod/'disable').touch()
+        if case=='remove_flag': (mod/'remove').touch()
+        if case=='loaded_module':
+            params=home/'sys/module/PLF110_Display_OC/parameters'
+            params.mkdir(parents=True); (params/'status').touch()
+        boot=home/'proc/sys/kernel/random/boot_id'; boot.parent.mkdir(parents=True); boot.write_text('first\n')
+        run(mod/'post-fs-data.sh')
+        enable=home/'sys/module/PLF110_Display_OC/parameters/enable'
+        if case in ('late','hwc_running','sf_running','hwc_started','sf_started','no_panel','disconnected','disable_flag','remove_flag','loaded_module'):
+            assert not trace.read_text()
+            assert not enable.exists()
+        elif case=='insmod_fail':
+            assert trace.read_text()=='insmod\n' and not enable.exists()
+        else:
+            assert trace.read_text()=='insmod\n'
+            if case in ('bad','bad_mtk','uncaptured','hopping','validation','kernel_error'):
+                assert not enable.exists()
+            else:
+                assert enable.exists() and enable.read_text().strip()=='1'
         service=(mod/'service.sh').read_text()
-        fn=service[service.index('restart_vendor_hwc_after_boot()'):service.index('start_brightness_compensation()')]
-        script='MODDIR=$MODPATH; STATE_DIR=$FAKE; BOOT_ID=test; . "$MODDIR/display-compat.sh"; display_has_144() { return 1; }; '+fn+'\nrestart_vendor_hwc_after_boot; restart_vendor_hwc_after_boot'
-        before=trace.read_text(); run('-c', script)
-        assert trace.read_text()==before+'setprop ctl.restart vendor.hwcomposer-3-2\n'
+        assert 'start_display_oc' not in service
+        assert 'setprop ctl.restart vendor.hwcomposer-3-2' not in service
+        check_fn=service.split('post_boot_display_check() {',1)[1].split('\n}\n',1)[0]
+        assert check_fn.index('legacy policy workers skipped') < check_fn.index('maintain_app_request_respect &')
+        assert check_fn.index('plf_kernel_injection_ready') < check_fn.index('maintain_app_request_respect &')
+        assert 'start_brightness_compensation' in check_fn
+        assert 'maintain_app_request_respect &' not in service.rsplit('if [ "$PROFILE" = early200 ]',1)[1]
+        injection=(mod/'display-compat.sh').read_text()
+        assert injection.count('insmod "$MODDIR/PLF110_Display_OC.ko"')==1
+        assert 'plf_try_early_injection' in (mod/'post-fs-data.sh').read_text()
         return
     assert major=='6.1.172', (major,case)
     assert not (mod/'system.prop').exists() and not (mod/'zygisk').exists()
@@ -189,10 +228,13 @@ if __name__=='__main__':
         for name in ('normal','late','bad','upgrade','disabled','drift','corrupt','missing_mode','label_fail','mount_fail','invisible','ignored'):
             check(base,z,case=name)
         for ver in ('157','134','118','115'):
-            check(base,z,'6.1.'+ver+'-android14-old','PLF110_16.1.0.1(CN01)','V16.1')
+            for case in ('normal','late','hwc_running','sf_running','hwc_started','sf_started',
+                         'no_panel','disconnected','disable_flag','remove_flag','loaded_module',
+                         'insmod_fail','bad','bad_mtk','uncaptured','hopping','validation','kernel_error','bad_enable'):
+                check(base,z,'6.1.'+ver+'-android14-old','PLF110_16.1.0.1(CN01)','V16.1',case=case)
         check(base,z,'6.1.134-android14-11-o-g8f3b9b4f58d8','RMX5062_16.0.9.400(CN01)','V16.0.9',model='RMX5062')
         check(base,z,'6.1.134-android14-11-o-g8f3b9b4f58d8','RMX5062_16.0.0.200(CN01)','V16.0.0',model='RMX5062')
         check(base,z,'6.1.172-android14-11-o-coloros16','RMX5062_16.0.0.200(CN01)','V16.0.0',model='RMX5062')
         check(base,z,'6.1.157-android14-old','PLF110_17.0.1.100(CN01)',case='old17')
         check(base,z,'6.1.171-android14-old',case='unsupported')
-        print('PASS: simulated ZIP installation, .200 pre-HWC probe/guards/two boots without UI, XML drift/corruption, failed label/mount, ignored overlay, four legacy kernels, old ColorOS 17, unsupported combinations')
+        print('PASS: simulated ZIP installation, pre-HWC checks for all supported kernels, timing/connector/module guards, no late injection or HWC restart, XML drift/corruption, ColorOS 15/16/17, unsupported kernel')

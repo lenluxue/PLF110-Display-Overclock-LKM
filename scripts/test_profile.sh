@@ -14,11 +14,21 @@ if ! plf_has_144 '120.00001
 144.00002'; then fail custom_mode; fi
 pass refresh_parser
 
-case "$(uname -r)" in
-    6.1.172-*)
-        [ "$(plf_profile)" = early200 ] || fail kernel_6_1_172
-        ! plf_can_reload_hwc || fail kernel_6_1_172_must_not_restart
-        pass kernel_6_1_172_no_HWC_restart
+kernel=$(uname -r)
+case "${kernel%%-*}" in
+    6.1.172)
+        [ "$(plf_profile)" = early200 ] || fail kernel_6_1_172_profile
+        ! plf_can_reload_hwc || fail supported_kernel_must_not_restart
+        pass kernel_6_1_172_early_route_no_HWC_restart
         ;;
-    *) echo '6.1.172 early-injection assertion skipped on this kernel' ;;
+    6.1.157|6.1.134|6.1.118|6.1.115)
+        [ "$(plf_profile)" = legacy ] || fail legacy_policy_profile
+        ! plf_can_reload_hwc || fail supported_kernel_must_not_restart
+        pass legacy_policy_profile_pre_HWC_injection_no_restart
+        ;;
+    *)
+        [ "$(plf_profile)" = unsupported ] || fail unsupported_kernel_guard
+        ! plf_can_reload_hwc || fail unsupported_kernel_must_not_restart
+        pass unsupported_kernel_guard
+        ;;
 esac
