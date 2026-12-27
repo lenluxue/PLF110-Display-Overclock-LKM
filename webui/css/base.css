@@ -90,7 +90,7 @@ button {
 }
 
 /* ==================== 2b. 页签容器 ==================== */
-/* 四页（应用/亮度/状态/关于）分页切换：只有 .active 的 pane 显示。
+/* 五页（应用/亮度/重载/状态/关于）分页切换：只有 .active 的 pane 显示。
    规则与旧版 style.css（284）一致；tabs.js 切换 .active 类。 */
 .tab-pane {
   display: none;
@@ -453,23 +453,74 @@ button {
 
 /* ==================== 13. 主题选择（设计语言） ==================== */
 
-.theme-picker {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-}
-
-.theme-chip {
+.appearance-head {
   display: flex;
   align-items: center;
   gap: 12px;
-  padding: 11px 13px;
+  margin-bottom: 16px;
+}
+
+.appearance-icon {
+  display: flex;
+  width: 42px;
+  height: 42px;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  color: var(--accent);
+  background: var(--accent-soft);
+  border-radius: 14px;
+}
+
+.appearance-icon svg {
+  width: 23px;
+  height: 23px;
+}
+
+.appearance-head h2 {
+  margin: 0;
+  color: var(--text);
+  font-size: 20px;
+  font-weight: 700;
+}
+
+.appearance-head p {
+  margin: 3px 0 0;
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.appearance-sub {
+  margin-top: 18px;
+}
+
+.appearance-haptic {
+  margin-top: 4px;
+}
+
+.theme-picker {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.theme-chip {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 10px;
+  padding: 10px;
   text-align: left;
   background: var(--surface-2);
   border: 1px solid var(--border-subtle);
   border-radius: var(--r-card);
   cursor: pointer;
   transition: border-color var(--dur), background var(--dur), transform var(--dur);
+}
+
+.theme-chip:last-child {
+  grid-column: 1 / -1;
 }
 
 /* 状态类契约：选中态由 aria-checked 驱动；兼容 JS 同步的 .active */
@@ -479,33 +530,51 @@ button {
   border-color: var(--accent);
 }
 
+.theme-chip[aria-checked="true"]::after,
+.theme-chip.active::after {
+  content: "✓";
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  display: flex;
+  width: 22px;
+  height: 22px;
+  align-items: center;
+  justify-content: center;
+  color: var(--accent-contrast);
+  background: var(--accent);
+  border-radius: 50%;
+  font-size: 13px;
+  font-weight: 700;
+  line-height: 1;
+}
+
 /* 色板预览：五个主题方向的小样 */
 .theme-swatch {
   position: relative;
-  width: 46px;
-  height: 34px;
-  flex: none;
+  width: 100%;
+  height: 78px;
   overflow: hidden;
   border: 1px solid rgba(0, 0, 0, .08);
-  border-radius: 10px;
+  border-radius: 14px;
 }
 
 .sw-dot {
   position: absolute;
-  bottom: 8px;
-  left: 8px;
-  width: 12px;
-  height: 12px;
+  bottom: 13px;
+  left: 13px;
+  width: 20px;
+  height: 20px;
   border-radius: 50%;
 }
 
 .sw-bar {
   position: absolute;
-  top: 8px;
-  right: 7px;
-  width: 22px;
-  height: 5px;
-  border-radius: 3px;
+  top: 13px;
+  right: 12px;
+  width: 44px;
+  height: 8px;
+  border-radius: 4px;
 }
 
 /* 五个配色类（色板小样的具体配色，由契约指定）
@@ -554,6 +623,16 @@ html[data-theme="dark"] .sw-soft  {
   margin-top: 2px;
   color: var(--muted);
   font-size: 11px;
+}
+
+@media (max-width: 340px) {
+  .theme-picker {
+    grid-template-columns: 1fr;
+  }
+
+  .theme-chip:last-child {
+    grid-column: auto;
+  }
 }
 
 /* ==================== 14. 只读提示条 ==================== */

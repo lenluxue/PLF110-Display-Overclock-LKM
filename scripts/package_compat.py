@@ -49,7 +49,10 @@ def main():
         'webroot/tabs.js': 'webui/tabs.js',
         'webroot/index.html': 'webui/index.html',
         'webroot/css/base.css': 'webui/css/base.css',
+        'webroot/css/dock.css': 'webui/css/dock.css',
+        'webroot/css/overlay.css': 'webui/css/overlay.css',
         'webroot/js/brightness.js': 'webui/js/brightness.js',
+        'webroot/js/scrub-dock.js': 'webui/js/scrub-dock.js',
     }
     for name, source in overrides.items():
         files[name] = (ROOT/source).read_bytes()

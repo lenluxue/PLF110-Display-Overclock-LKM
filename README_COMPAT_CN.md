@@ -1,4 +1,4 @@
-# PLF110 · 291 热重载本地测试版
+# PLF110 · 292 热重载本地测试版
 
 所有已支持内核 `6.1.172/157/134/118/115` 均在 HWC/SurfaceFlinger 启动前尝试注入，每次启动检查面板、connector、内核枚举和启动时序。失败或错过时机不晚期补注入、不重启 HWC。`6.1.157/134/118/115` 仍保留旧版策略、WebUI、Zygisk 和背光补偿；只有 `6.1.172` 使用只读的 ColorOS 17 安全策略。未知内核仍拒绝安装。路由不依赖可修改的机型名或系统版本字符串。
 
@@ -6,17 +6,19 @@
 
 - `display-compat.sh` 继续以策略区分 `6.1.172=early200`、`6.1.157/134/118/115=legacy`；另将这些 profile 的 KO 注入统一提前到 post-fs-data，并且只尝试一次。旧内核策略配置不变。
 - 安装时旧属性和 Zygisk 组件仍只对 `legacy` 恢复。所有内核均不在开机后补载 KO、不再次 enable、不重启 HWC；旧内核在提前注入验证成功后启动原有应用策略/刷新率维护/背光补偿 worker。
-- `module.prop` 使用 `version=1.12.2-144-291-hotreload-test`、`versionCode=291`；描述和 `updateJson` 保持不变。未上传发布、未改远程更新信息，也未自动安装或重启手机。
+- `module.prop` 使用 `version=1.12.2-144-292-hotreload-test`、`versionCode=292`；描述和 `updateJson` 保持不变。未上传发布、未改远程更新信息，也未自动安装或重启手机。
 - 原 KO 与 XML 校验条件不变。旧内核的驱动就绪时刻和原厂 XML 可能不同，不能承诺每个版本均成功枚举或放宽默认渲染上限。模拟测试仅验证控制流，不等于真机兼容验证。
 
 ## WebUI KO 热重载（临时 Root，测试）
 
+- 入口在 WebUI 底栏中间的“重载”页，不在应用页里；只有 legacy 内核且 KO 已完整启用时显示操作按钮。
 - 仅 `legacy` 内核且当前 KO 已完整启用时显示入口。WebUI 通过 KernelSU 的 root 执行；不需要另开终端。
 - 选择 `.ko` 后，文件以 16 KiB 分块上传到 `/data/adb/plf110_display_oc/ko-upload`，校验 AArch64 ELF 与模块名后暂存为 `PLF110_Display_OC.ko.next`。不强制校验 vermagic，实际是否可加载由 `insmod` 决定。
 - 热重载先把 `peak_refresh_rate`/`user_refresh_rate` 临时设为 120，等待 KO 状态确认 `data_rate=1162`、`hopping=0`、`d_rate=0`，才写 `enable=0` 并 `rmmod`。如果 20 秒内没有确认回到 stock link，操作直接失败，不卸载 KO。
 - 新 KO 加载后写 DSI `detect` 触发面板捕获，再 `enable=1`，要求 `captured=1`、`modes=5`、`mtk_modes=5`、`last_error=0`。成功后恢复原刷新率设置并删除测试 KO 暂存文件。
 - 失败时先停用/卸载新 KO，恢复旧 KO 文件并重新加载、枚举、启用；恢复成功也会保留失败标记，WebUI 会提示上次热重载未完成。恢复失败时刷新率上限保留 120Hz，请重启手机。整个流程不重启 HWC/SurfaceFlinger。
 - 热重载只替换 KO，不会改变应用策略、Zygisk 或背光配置。若当前内核本身存在链路钩子不触发问题，热重载不会修复它，只能用于测试新的 KO。
+- About 页“界面外观”已改为五主题大卡片，并加入底栏长按/擦选触感开关；参考图中的系统莫奈取色和底栏样式切换未接入，因为当前 WebUI 没有对应系统接口或多底栏样式实现。
 
 ## Stable-289 正式版基线（历史说明）
 

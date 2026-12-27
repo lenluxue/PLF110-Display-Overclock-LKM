@@ -1,7 +1,7 @@
 // tabs.js —— 页面调度 + 状态轮询 + 主题持久化（PLF110 Display Overclock WebUI）
 //
 // 职责：
-//   1. 四页（apps / brightness / status / about）切换：底栏 .dock-item 与 .tab-pane
+//   1. 五页（apps / brightness / reload / status / about）切换：底栏 .dock-item 与 .tab-pane
 //      的 active / aria-selected 同步，按页触发各自的刷新钩子；
 //   2. 优先把底栏交互交给 window.PlfDock（scrub-dock.js 的擦选控制器），
 //      缺失时（老环境）退化为直接绑定 .dock-item 点击；
@@ -26,6 +26,7 @@
   const POLL_MS = 5000;    // 状态页轮询间隔
   const THEME_ID_KEY = 'plf110-theme-id'; // 设计语言，默认 md4
   const THEME_KEY = 'plf110-theme';       // 深浅色，默认 auto
+  const HAPTIC_KEY = 'plf110-haptic';     // 底栏触感反馈
   const DEFAULT_THEME_ID = 'md4';
   const DEFAULT_THEME_MODE = 'auto';
 
@@ -36,6 +37,7 @@
   const panes = {
     apps: document.getElementById('pane-apps'),
     brightness: document.getElementById('pane-brightness'),
+    reload: document.getElementById('pane-reload'),
     status: document.getElementById('pane-status'),
     about: document.getElementById('pane-about'),
   };
@@ -491,6 +493,29 @@
       storageSet(THEME_KEY, mode);
     });
   });
+
+  // 底栏长按/擦选触感开关：只影响 scrub-dock 的两处振动，不承诺全局触感。
+  const hapticRow = document.getElementById('haptic-row');
+  const hapticToggle = document.getElementById('haptic-toggle');
+  let hapticEnabled = storageGet(HAPTIC_KEY, '1') !== '0';
+  const applyHaptic = enabled => {
+    hapticEnabled = !!enabled;
+    if (hapticToggle) {
+      hapticToggle.setAttribute('aria-checked', hapticEnabled ? 'true' : 'false');
+    }
+    if (window.PlfDock && typeof window.PlfDock.setHaptic === 'function') {
+      window.PlfDock.setHaptic(hapticEnabled);
+    }
+    storageSet(HAPTIC_KEY, hapticEnabled ? '1' : '0');
+  };
+  if (hapticToggle) {
+    if (hapticRow && (typeof navigator === 'undefined' || typeof navigator.vibrate !== 'function')) {
+      hapticRow.hidden = true;
+    } else {
+      hapticToggle.addEventListener('click', () => applyHaptic(!hapticEnabled));
+      applyHaptic(hapticEnabled);
+    }
+  }
 
   // ============================================================
   // 初始化：定位首个条目 + 预热状态数据 + 导出

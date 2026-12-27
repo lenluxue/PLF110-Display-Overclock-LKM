@@ -47,6 +47,7 @@
     filterTabs: [...document.querySelectorAll('.filter-tab')],
     refreshButton: document.getElementById('refresh-button'),
     reloadKoHint: document.getElementById('reload-ko-hint'),
+    reloadKoUnavailable: document.getElementById('reload-ko-unavailable'),
     reloadKoSelect: document.getElementById('reload-ko-select'),
     reloadKoAction: document.getElementById('reload-ko-action'),
     reloadKoFile: document.getElementById('reload-ko-file'),
@@ -378,7 +379,9 @@
     // ColorOS 17 只读：禁用保存按钮，杜绝「保存显示成功但配置实际无效」的误导。
     // (rate 选项的禁用由 openSheet 完成；取消按钮保持可用以免用户被困在 sheet 里。)
     if (elements.saveButton) elements.saveButton.disabled = state.readonly;
-    elements.reloadKoHint.hidden = !(state.hotReloadKo && state.koReloadReady);
+    const canReload = state.hotReloadKo && state.koReloadReady;
+    elements.reloadKoHint.hidden = !canReload;
+    elements.reloadKoUnavailable.hidden = canReload;
   }
 
   function openKoReloadDialog() {

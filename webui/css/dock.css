@@ -62,7 +62,7 @@
   bottom: 5px;
   left: 5px;
   z-index: 0;
-  width: calc((100% - 10px) / 4);
+  width: calc((100% - 10px) / 5);
   border-radius: calc(var(--r-dock) - 6px);
   background: var(--nav-pill-bg);
   border: 1px solid var(--nav-border);

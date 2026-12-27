@@ -6,6 +6,16 @@
   <meta name="theme-color" content="#f4f5fb" media="(prefers-color-scheme: light)">
   <meta name="theme-color" content="#101018" media="(prefers-color-scheme: dark)">
   <title>PLF110 · 显示控制台</title>
+  <script>
+    (() => {
+      try {
+        const id = localStorage.getItem('plf110-theme-id');
+        if (['md4', 'glass', 'm3', 'miuix', 'soft'].includes(id)) document.documentElement.dataset.themeId = id;
+        const mode = localStorage.getItem('plf110-theme');
+        if (mode === 'light' || mode === 'dark') document.documentElement.dataset.theme = mode;
+      } catch (_) {}
+    })();
+  </script>
   <!-- 全部 CSS 以 <link> 直连（appkeep 同款结构，KernelSU WebView 已验证）：
        顺序即依赖顺序：主题变量 → 基础 → 各页 → 底栏 → 弹层。
        不用 @import、不带 ?v= 查询参数。style.css 保留为兼容聚合入口，不再引用。 -->
@@ -50,15 +60,6 @@
         <div class="readonly-banner" id="readonly-banner" hidden>
           ColorOS 17 下为只读模式，刷新率由系统接管，这里只显示当前配置
         </div>
-
-        <div class="reload-hint reload-ko-hint" id="reload-ko-hint" hidden>
-          <span>临时 Root 热重载：先确认显示链路回到 120Hz，再替换/加载 KO 并重新枚举；失败会尝试恢复旧 KO。</span>
-          <div class="reload-ko-actions">
-            <button class="reload-button" id="reload-ko-select" type="button">选择 KO</button>
-            <button class="reload-button" id="reload-ko-action" type="button">热重载</button>
-          </div>
-        </div>
-        <input id="reload-ko-file" type="file" accept=".ko,application/octet-stream" hidden>
 
         <div class="reload-hint" id="reload-hint" hidden>
           <span>配置已保存；需重启手机后由系统重新读取。模块不会重启 HWC。</span>
@@ -203,6 +204,34 @@
         </section>
       </div>
 
+      <!-- ============ 重载页 ============ -->
+      <div class="tab-pane" id="pane-reload">
+        <div class="list-heading">
+          <div>
+            <h2>KO 热重载</h2>
+            <p>临时 Root 测试：先回到 stock 120Hz，再替换/加载 KO</p>
+          </div>
+        </div>
+
+        <div class="reload-hint reload-ko-hint" id="reload-ko-hint" hidden>
+          <span>操作会临时把刷新率上限降到 120Hz，确认 DSI 回到 stock link 后才卸载 KO；失败会尝试恢复旧 KO。</span>
+          <div class="reload-ko-actions">
+            <button class="reload-button" id="reload-ko-select" type="button">选择 KO</button>
+            <button class="reload-button" id="reload-ko-action" type="button">热重载</button>
+          </div>
+        </div>
+        <div class="reload-hint" id="reload-ko-unavailable" hidden>
+          <span>当前系统不支持热重载：需要 legacy 内核，且 KO 已完整启用。</span>
+        </div>
+        <input id="reload-ko-file" type="file" accept=".ko,application/octet-stream" hidden>
+
+        <section class="stat-card">
+          <div class="about-sec">操作说明</div>
+          <p class="br-note">支持上传新的 .ko 测试模块，或直接重载当前 KO。操作期间屏幕可能短暂闪烁，但不会重启 HWC/SurfaceFlinger。</p>
+          <p class="br-note">请在屏幕点亮、没有游戏/投屏/指纹解锁时操作。恢复旧 KO 失败时会保留 120Hz 上限并提示重启。</p>
+        </section>
+      </div>
+
       <!-- ============ 状态页 ============ -->
       <div class="tab-pane" id="pane-status">
         <div class="list-heading">
@@ -302,9 +331,18 @@
           </div>
         </section>
 
-        <section class="stat-card">
-          <div class="about-sec">设计语言</div>
-          <p class="br-note">五套 UI 方向，选中即生效，跟随系统深浅色，选择保存在本机。</p>
+        <section class="stat-card appearance-card">
+          <div class="appearance-head">
+            <span class="appearance-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" fill="none"><path d="M12 3a9 9 0 1 0 0 18h1.4a1.8 1.8 0 0 0 1.4-2.9 1.8 1.8 0 0 1 1.4-2.9H18a3 3 0 0 0 3-3A9 9 0 0 0 12 3Z" stroke="currentColor" stroke-width="1.7"/><circle cx="7.8" cy="10" r="1.1" fill="currentColor"/><circle cx="11.2" cy="7.4" r="1.1" fill="currentColor"/><circle cx="15.2" cy="8.4" r="1.1" fill="currentColor"/></svg>
+            </span>
+            <div>
+              <h2>界面外观</h2>
+              <p>风格与底栏即时生效</p>
+            </div>
+          </div>
+          <div class="about-sec">界面风格</div>
+          <p class="br-note">风格与底栏即时生效；五套 UI 方向，跟随系统深浅色，选择保存在本机。</p>
           <div class="theme-picker" id="theme-picker" role="radiogroup" aria-label="设计语言">
             <button type="button" class="theme-chip" data-theme-id="md4" role="radio" aria-checked="true">
               <span class="theme-swatch sw-md4" aria-hidden="true"><span class="sw-dot"></span><span class="sw-bar"></span></span>
@@ -327,14 +365,21 @@
               <span class="theme-chip-copy"><strong>Soft UI</strong><span>新拟态 · 柔光 · 按压凹陷</span></span>
             </button>
           </div>
-        </section>
-
-        <section class="stat-card">
-          <div class="about-sec">外观</div>
+          <div class="about-sec appearance-sub">主题与颜色</div>
           <div class="md-seg-switch theme-switch" id="theme-switch" role="radiogroup" aria-label="外观">
             <button class="md-seg-opt active" type="button" data-theme-mode="auto" role="radio" aria-checked="true">跟随系统</button>
             <button class="md-seg-opt" type="button" data-theme-mode="light" role="radio" aria-checked="false">浅色</button>
             <button class="md-seg-opt" type="button" data-theme-mode="dark" role="radio" aria-checked="false">深色</button>
+          </div>
+          <div class="about-sec appearance-sub">底栏与反馈</div>
+          <div class="switch-row appearance-haptic" id="haptic-row">
+            <div class="switch-copy">
+              <strong>系统触感反馈</strong>
+              <span>底栏长按/擦选时调用系统振动；宿主不支持时无效</span>
+            </div>
+            <button type="button" class="switch" id="haptic-toggle" role="switch" aria-checked="true" aria-label="系统触感反馈">
+              <span class="switch-knob"></span>
+            </button>
           </div>
         </section>
 
@@ -448,6 +493,10 @@
     <button class="dock-item" type="button" data-pane="brightness" aria-selected="false">
       <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3.6"/><path d="M12 2.5v2.4M12 19.1v2.4M2.5 12h2.4M19.1 12h2.4M5 5l1.7 1.7M17.3 17.3 19 19M19 5l-1.7 1.7M6.7 17.3 5 19"/></svg>
       <span class="dock-label">亮度</span>
+    </button>
+    <button class="dock-item" type="button" data-pane="reload" aria-selected="false">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 7v5h-5M4 17v-5h5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" fill="none"/><path d="M5.5 9a7.5 7.5 0 0 1 12.9-2L20 8M4 16l1.6 1.9A7.5 7.5 0 0 0 18.5 15" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" fill="none"/></svg>
+      <span class="dock-label">重载</span>
     </button>
     <button class="dock-item" type="button" data-pane="status" aria-selected="false">
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 13h4l2.5-7 4 14L16 13h5"/></svg>

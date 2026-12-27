@@ -38,10 +38,12 @@
   const VERSION = '1.1.0';
   const HOLD_MS = 250, SLOP = 10, CLICK_SUPPRESS_MS = 700, LIFTED_MS = 500;
   const TOOLTIP_HIDE_MS = 350; // 略大于 CSS visibility 延迟（.32s），等淡出完成再置 hidden
+  let hapticEnabled = true;
 
   let singleton = null;
 
   function vibrate(pattern) {
+    if (!hapticEnabled) return;
     try {
       if (typeof navigator !== 'undefined' && typeof navigator.vibrate === 'function') {
         navigator.vibrate(pattern);
@@ -459,5 +461,9 @@
     return controller;
   }
 
-  return { attach, version: VERSION };
+  return {
+    attach,
+    version: VERSION,
+    setHaptic(enabled) { hapticEnabled = !!enabled; },
+  };
 });

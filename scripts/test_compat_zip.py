@@ -229,6 +229,13 @@ if __name__=='__main__':
         assert '.reload-ko-hint' in z.read('webroot/css/base.css').decode()
         assert 'reload-ko-dialog' in z.read('webroot/index.html').decode()
         assert 'reload-ko' in z.read('webroot/api.sh').decode()
+        assert z.read('webroot/index.html').decode().count('data-pane="') == 5
+        assert 'id="pane-reload"' in z.read('webroot/index.html').decode()
+        assert "reload: document.getElementById('pane-reload')" in z.read('webroot/tabs.js').decode()
+        assert '/ 5' in z.read('webroot/css/dock.css').decode()
+        assert '100vmax' in z.read('webroot/css/overlay.css').decode()
+        assert 'haptic-toggle' in z.read('webroot/index.html').decode()
+        assert 'setHaptic' in z.read('webroot/js/scrub-dock.js').decode()
         for name in ('normal','late','bad','upgrade','disabled','drift','corrupt','missing_mode','label_fail','mount_fail','invisible','ignored'):
             check(base,z,case=name)
         for ver in ('157','134','118','115'):

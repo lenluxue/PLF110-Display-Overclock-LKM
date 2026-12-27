@@ -262,6 +262,25 @@
   /* 水平位移留给返回手势 */
   touch-action: pan-y;
 }
+
+/* WebView 的 dialog 顶层/backdrop 行为并不完全一致；显式 fixed + 居中，
+   并用不透明底色和 100vmax 阴影兜底遮罩，避免玻璃主题下透出页面文字。 */
+html .confirm-dialog {
+  position: fixed;
+  inset: 0;
+  height: fit-content;
+  max-height: calc(100vh - 32px);
+  max-height: calc(100dvh - 32px);
+  margin: auto;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  background-color: var(--bg);
+  background-image: var(--surface-grad);
+  box-shadow: 0 0 0 100vmax var(--scrim), var(--shadow-float);
+}
+html .confirm-dialog::backdrop {
+  background: transparent;
+}
 .confirm-dialog::backdrop {
   background: var(--scrim);
 }
