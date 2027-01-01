@@ -39,11 +39,13 @@ exec >>"$LOG" 2>&1
 echo "[$(date '+%F %T')] post-fs-data early loader start"
 . "$MODDIR/display-compat.sh" || exit 1
 PROFILE=$(plf_profile)
+LEGACY_POLICY=0
+plf_has_legacy_policy && LEGACY_POLICY=1
 echo "[$(date '+%F %T')] profile=$PROFILE build=$(getprop ro.build.display.id) kernel=$(uname -r)"
 [ ! -e "$MODDIR/disable" ] && [ ! -e "$MODDIR/remove" ] || exit 0
-# An OTA may leave legacy assets active. Quarantine them before Zygote
-# starts. Never replace a staged asset or enable legacy policy on early routes.
-if [ "$PROFILE" != legacy ]; then
+# An OTA may leave older policy assets active. Quarantine them before Zygote
+# starts unless this kernel explicitly retains the compatibility policy.
+if [ "$LEGACY_POLICY" != 1 ]; then
     for asset in system.prop zygisk; do
         plf_quarantine_active_asset "$asset" || {
             echo "[$(date '+%F %T')] failed to quarantine active legacy asset=$asset"
@@ -51,59 +53,60 @@ if [ "$PROFILE" != legacy ]; then
         }
     done
 fi
-# Bind a single, verified file outside KernelSU's auto-mount tree. Never edit
-# the vendor partition, force a minimum rate or replace an unknown panel XML.
+# Bind the packaged 144 Hz render defaults outside KernelSU's auto-mount tree.
+# Do not hash-gate by ROM build; the defaults are intended for every supported
+# kernel. Keep structural checks and the early timing guard.
 plf_mount_render_config() {
     render_dst=/vendor/etc/displayconfig/display_id_4627039422300187648.xml
-    render_src="$MODDIR/display-200.xml"
+    render_src="$MODDIR/plf110-display-144.xml"
     [ -f "$render_dst" ] && [ ! -L "$render_dst" ] &&
-        [ -f "$render_src" ] && [ ! -L "$render_src" ] || { echo 'early200: missing or linked display configuration'; return 1; }
-    [ "$(sha256sum "$render_dst" | awk '{print $1}')" = 5bd7d606bd83ebbc8c027099b66ead7d9ac5ce73183435ee7ac1f2534beebb93 ] || {
-        echo 'early200: panel XML differs from stock; skipping override'; return 1;
-    }
-    [ "$(sha256sum "$render_src" | awk '{print $1}')" = 8dfe27eaf994d6d17d949184db2c13269716c93ebd8828acad3c85590507af8d ] || {
-        echo 'early200: invalid packaged display XML'; return 1;
+        [ -f "$render_src" ] && [ ! -L "$render_src" ] || { echo 'early: missing or linked display configuration'; return 1; }
+    grep -q '<displayConfiguration>' "$render_src" &&
+        grep -q '<screenBrightnessMap>' "$render_src" &&
+        grep -q '<defaultRefreshRate>144</defaultRefreshRate>' "$render_src" &&
+        grep -q '<defaultPeakRefreshRate>144</defaultPeakRefreshRate>' "$render_src" || {
+        echo 'early: packaged display XML failed structural validation'; return 1;
     }
     grep -Eq '1080x2392@144[[:space:]].*custom=1([[:space:]]|$)' "$PLF_PARAMS/modes" || {
-        echo 'early200: no verified 144 mode in kernel'; return 1;
+        echo 'early: no verified 144 mode in kernel'; return 1;
     }
     chmod 0444 "$render_src" && chcon u:object_r:vendor_configs_file:s0 "$render_src" || {
-        echo 'early200: cannot prepare readable panel configuration'; return 1;
+        echo 'early: cannot prepare readable panel configuration'; return 1;
     }
-    plf_before_composer || { echo 'early200: too late for display configuration'; return 1; }
-    mount --bind "$render_src" "$render_dst" || { echo 'early200: display bind failed'; return 1; }
+    plf_before_composer || { echo 'early: too late for display configuration'; return 1; }
+    mount --bind "$render_src" "$render_dst" || { echo 'early: display bind failed'; return 1; }
     if ! cmp -s "$render_src" "$render_dst"; then
-        echo 'early200: display bind not visible; checking mount identity'
-        if [ "$render_src" -ef "$render_dst" ]; then umount "$render_dst" || echo 'early200: failed to undo panel bind'; fi
+        echo 'early: display bind not visible; checking mount identity'
+        if [ "$render_src" -ef "$render_dst" ]; then umount "$render_dst" || echo 'early: failed to undo panel bind'; fi
         return 1
     fi
-    echo 'early200: display XML bound; requested default/peak=144/144, awaiting framework readback'
+    echo 'early: display XML bound; requested default/peak=144/144, awaiting framework readback'
 }
 
 # This branch runs before any policy/setup code below. It is the sole module
-# injection attempt for all supported profiles; do not defer to service.
+# injection attempt for every supported kernel; do not defer to service.
 case "$PROFILE" in
-    early200|legacy)
+    early)
         # Every supported kernel gets one blocking pre-HWC module attempt.
-        # Only the early200 policy profile also binds the checked vendor XML;
-        # legacy kernels continue through their existing policy setup below.
         EARLY_INJECTION_ATTEMPTED=1
         if plf_try_early_injection; then
             EARLY_INJECTION_READY=1
-            echo "$PROFILE: kernel reports five modes; continuing policy setup"
-            if [ "$PROFILE" = early200 ]; then
-                plf_mount_render_config || echo 'early200: render override not verified; no further action'
+            echo 'early: kernel reports five modes; continuing setup'
+            plf_mount_render_config || echo 'early: render override not applied; keeping ROM configuration'
+            if [ "$LEGACY_POLICY" != 1 ] && [ -r "$MODDIR/webroot/api.sh" ]; then
+                sh "$MODDIR/webroot/api.sh" boot-apply
+                echo "early: saved app refresh policies applied rc=$?"
             fi
         else
-            echo "$PROFILE: no verified early injection; no late retry or restart"
+            echo 'early: no verified injection; no late retry or restart'
         fi
         ;;
     *) echo 'unsupported PLF110 build/kernel; no injection'; exit 0 ;;
 esac
-if [ "$PROFILE" = legacy ] && [ "$EARLY_INJECTION_READY" = 1 ]; then
+if [ "$LEGACY_POLICY" = 1 ] && [ "$EARLY_INJECTION_READY" = 1 ]; then
     rm -f "$STATE_DIR/ko-reload-failed"
 fi
-[ "$PROFILE" = early200 ] && exit 0
+if [ "$LEGACY_POLICY" != 1 ]; then exit 0; fi
 
 POLICY_DEFAULT_RATE_ID="3-1-2-3"
 POLICY_VIDEO_RATE_ID="2-2-2-2"
@@ -233,8 +236,8 @@ GUARD_PENDING="$GUARD_DIR/policy.pending"
 GUARD_DISABLED="$STATE_DIR/policy.disabled"
 GUARD_EVENTS="$GUARD_DIR/events.log"
 CAPTURE_DIR=/data/local/tmp/plf110-capture
-# ColorOS 17 owns refresh rate scheduling itself; rewriting the config there is
-# what the WebUI read-only mode is mirroring here.
+# Preserve the legacy per-app policy behavior: ColorOS 17 skips its old OEM
+# policy rewrite, while the separate WebUI user-override file remains editable.
 COLOROS_RAW=$(getprop ro.build.version.oplusrom 2>/dev/null)
 COLOROS_MAJOR=$(printf '%s' "$COLOROS_RAW" | sed -n 's/^[Vv]*\([0-9][0-9]*\).*/\1/p')
 [ -n "$COLOROS_MAJOR" ] || COLOROS_MAJOR=0
@@ -563,7 +566,7 @@ prepare_game_user_overrides() {
 
 start_boot_capture
 
-if [ "$PROFILE" = legacy ] && [ "$EARLY_INJECTION_READY" = 1 ]; then
+if [ "$LEGACY_POLICY" = 1 ] && [ "$EARLY_INJECTION_READY" = 1 ]; then
 if [ -r "$FEATURE_SOURCE" ] && [ -e "$FEATURE_TARGET" ]; then
     mount --bind "$FEATURE_SOURCE" "$FEATURE_TARGET"
     feature_rc=$?
@@ -572,7 +575,7 @@ else
     echo "[$(date '+%F %T')] Oplus feature source/target unavailable source=$FEATURE_SOURCE target=$FEATURE_TARGET"
 fi
 
-if [ "$PROFILE" = legacy ] && [ -r "$OEM_CONFIG_SOURCE" ]; then
+if [ "$LEGACY_POLICY" = 1 ] && [ -r "$OEM_CONFIG_SOURCE" ]; then
     mkdir -p "$STATE_DIR"
     chmod 0700 "$STATE_DIR" 2>/dev/null
 
@@ -680,15 +683,15 @@ if [ "$PROFILE" = legacy ] && [ -r "$OEM_CONFIG_SOURCE" ]; then
         prepare_game_user_overrides "$SMART_CONFIG_TARGET"
     fi
 
-    if [ "$policy_mode" = apply ] && [ -r "$MODDIR/webroot/api.sh" ]; then
+    if [ "$EARLY_INJECTION_READY" = 1 ] && [ -r "$MODDIR/webroot/api.sh" ]; then
         sh "$MODDIR/webroot/api.sh" boot-apply
-        echo "[$(date '+%F %T')] WebUI app overrides reapply rc=$?"
-    elif [ "$policy_mode" != apply ]; then
-        echo "[$(date '+%F %T')] WebUI app overrides skipped policy_mode=$policy_mode"
+        echo "[$(date '+%F %T')] WebUI app overrides applied after OEM policy rc=$? policy_mode=$policy_mode"
+    elif [ "$EARLY_INJECTION_READY" != 1 ]; then
+        echo 'WebUI app overrides skipped: early kernel injection not verified'
     fi
 fi
 else
-    echo "[$(date '+%F %T')] legacy policy setup skipped: pre-HWC module injection not verified"
+    echo "[$(date '+%F %T')] policy setup skipped: pre-HWC module injection not verified"
 fi
 
 # The one pre-HWC attempt was performed before policy setup above. Never load

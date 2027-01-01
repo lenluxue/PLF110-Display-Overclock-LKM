@@ -16,15 +16,14 @@ pass refresh_parser
 
 kernel=$(uname -r)
 case "${kernel%%-*}" in
-    6.1.172)
-        [ "$(plf_profile)" = early200 ] || fail kernel_6_1_172_profile
+    6.1.172|6.1.157|6.1.134)
+        [ "$(plf_profile)" = early ] || fail supported_kernel_early_profile
         ! plf_can_reload_hwc || fail supported_kernel_must_not_restart
-        pass kernel_6_1_172_early_route_no_HWC_restart
-        ;;
-    6.1.157|6.1.134|6.1.118|6.1.115)
-        [ "$(plf_profile)" = legacy ] || fail legacy_policy_profile
-        ! plf_can_reload_hwc || fail supported_kernel_must_not_restart
-        pass legacy_policy_profile_pre_HWC_injection_no_restart
+        case "${kernel%%-*}" in
+            6.1.157|6.1.134) plf_has_legacy_policy || fail legacy_policy_compatibility ;;
+            6.1.172) ! plf_has_legacy_policy || fail early_policy_compatibility ;;
+        esac
+        pass all_supported_kernels_use_early_injection
         ;;
     *)
         [ "$(plf_profile)" = unsupported ] || fail unsupported_kernel_guard

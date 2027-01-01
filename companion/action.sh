@@ -16,6 +16,10 @@ SMART_CONFIG_TARGET=/data/system/refresh_rate_config.xml
 SETTINGS_144_FEATURE=/my_product/etc/permissions/oplus.product.display_features.xml
 . "$MODDIR/display-compat.sh" || exit 1
 PROFILE=$(plf_profile)
+LEGACY_POLICY=0
+plf_has_legacy_policy && LEGACY_POLICY=1
+READONLY=1
+[ "$PROFILE" = early ] && READONLY=0
 KERNEL_STATUS=$PLF_PARAMS/status
 KERNEL_MODES=$PLF_PARAMS/modes
 BRIGHTNESS_STATUS=$PLF_PARAMS/brightness_sync_status
@@ -60,8 +64,8 @@ xml_ceiling=$(sed -n 's/.*<config [^>]*maxrefreshsettings="\([0-9][0-9]*\)".*/\1
 [ -n "$xml_ceiling" ] && [ "$xml_ceiling" = "4" ] && layer_xml=ok || layer_xml=fail
 
 # Layer 2: was the global ceiling in the settings database reverted
-peak_now=$(settings get system peak_refresh_rate 2>/dev/null)
-user_now=$(settings get secure user_refresh_rate 2>/dev/null)
+peak_now=$(plf_setting_get system peak_refresh_rate 2>/dev/null)
+user_now=$(plf_setting_get secure user_refresh_rate 2>/dev/null)
 case "$peak_now" in ''|null) peak_now=- ;; esac
 case "$user_now" in ''|null) user_now=- ;; esac
 case "$peak_now:$user_now" in
@@ -88,21 +92,19 @@ fi
 # every supported profile now attempts the module before the composer starts.
 if [ "$PROFILE" = unsupported ]; then
     verdict="机型或内核不在支持范围；未注入"
-elif [ "$PROFILE" = early200 ]; then
+elif [ "$PROFILE" = early ]; then
     layer_settings=stock
     layer_xml=stock
     if [ "$layer_kernel" = fail ]; then
         verdict="未检测到内核 144 Hz 档位，本次不补注入、不重启 HWC。"
     elif [ "$layer_framework" = fail ]; then
         verdict="内核已有 144 Hz，但未在内屏模式表中读到。请不要重启 HWC。"
+    elif plf_has_144 "$render_default" && plf_has_144 "$render_peak" && plf_has_144 "$render_vote"; then
+        verdict="默认渲染上限已放宽至 144，应用策略可在 WebUI 编辑并重启后生效。"
+    elif [ "$render_vote" = - ]; then
+        verdict="未读到默认渲染上限；应用刷新率配置仍可在 WebUI 编辑。"
     else
-        if plf_has_144 "$render_default" && plf_has_144 "$render_peak" && plf_has_144 "$render_vote"; then
-            verdict="默认渲染上限已放宽至 144，实际帧率仍由系统和应用决定。"
-        elif [ "$render_vote" = - ]; then
-            verdict="未读到默认渲染上限，不能确认调度配置已生效。"
-        else
-            verdict="默认渲染投票上限为 $render_vote，尚未确认 144 配置生效。"
-        fi
+        verdict="默认渲染投票上限为 $render_vote；应用刷新率配置仍可在 WebUI 编辑。"
     fi
 elif [ "$layer_kernel" = "fail" ]; then
     verdict="内核未注入 144 模式，先看 data_rate 与 stage"
@@ -184,7 +186,7 @@ if [ "$AS_JSON" -eq 1 ]; then
 "device":{"model":"$(json_str "$MODEL")","device":"$(json_str "$DEVICE")","manufacturer":"$(json_str "$MANUFACTURER")","coloros":"$(json_str "$COLOROS_VERSION")","android":"$(json_str "$ANDROID_VERSION")","build":"$(json_str "$BUILD_DISPLAY")"},
 "layers":{"xml_ceiling":"$layer_xml","settings":"$layer_settings","kernel":"$layer_kernel","framework":"$layer_framework"},
 "render":{"default":"$render_default","peak":"$render_peak","vote":"$render_vote","active_hz":"$active_hz"},
-"profile":"$PROFILE","internal_rates":"$(printf '%s' "$internal_rates" | tr '\n' ' ')",
+"profile":"$PROFILE","legacy_policy":"$LEGACY_POLICY","readonly":"$READONLY","internal_rates":"$(printf '%s' "$internal_rates" | tr '\n' ' ')",
 "verdict":"$(json_str "$verdict")",
 "kernel":{"installed":"${installed:-0}","captured":"${captured:-0}","modes":"${modes:-0}","mtk_modes":"${mtk_modes:-0}","data_rate":"${data_rate:-0}","hopping":"${hopping:-0}","enum_hook":"${enum_hook:-0}","enum_fixes":"${enum_fixes:-0}","ofp_hooks":"${ofp_hooks:-0}","ofp_fixes":"${ofp_fixes:-0}","validation_failures":"${validation_failures:-0}","last_error":"${last_error:-0}"},
 "brightness":{"conf_gain":"$(json_str "${gain_conf:-}")","conf_sync":"$(json_str "${sync_conf:-}")","conf_curve":"$(json_str "${curve_conf:-}")","enabled":"${bright_enabled:-0}","request":"${bright_request:-0}","target":"${bright_target:-0}","live":"${bright_live:-0}","live_fixed":"${bright_live_fixed:-0}","curve":"${bright_curve:-0}","pivot":"${bright_pivot:-0}"},
@@ -207,15 +209,14 @@ echo "- Android：$ANDROID_VERSION"
 echo "- 系统构建：$BUILD_DISPLAY"
 echo "- 显示路径：$PROFILE"
 echo "- 内屏真实档位：$(printf '%s' "$internal_rates" | tr '\n' ' ') Hz"
-[ "$PROFILE" = early200 ] && echo '  HWC 不会由模块自动重启；内屏无 144 档时只报告缺失。'
+[ "$PROFILE" = early ] && echo '  所有支持内核均只在 HWC/SF 启动前尝试注入；失败不晚期补注入、不重启 HWC。'
 echo ""
 echo "刷新率四层"
-if [ "$PROFILE" = early200 ]; then
-    echo "- 框架默认值：$render_default，默认峰值：$render_peak，默认渲染投票上限：$render_vote，当前内屏：$active_hz Hz"
-    echo "- 系统设置（未改写）：peak=$peak_now user=$user_now"
+if [ "$READONLY" = 1 ]; then
+    echo "- 策略：只读；应用刷新率配置由系统管理"
 else
-echo "- 配置上限 xml：$(  [ "$layer_xml" = ok ] && echo "maxrefreshsettings=$xml_ceiling" || echo "未放宽 ${xml_ceiling:-missing}")"
-echo "- 设置上限 settings：peak=${peak_now} user=${user_now} $( [ "$layer_settings" = ok ] && echo '(ok)' || echo '(被压回)')"
+    echo "- 框架默认值：$render_default，默认峰值：$render_peak，默认渲染投票上限：$render_vote，当前内屏：$active_hz Hz"
+    echo "- 应用刷新率策略：可在 WebUI 编辑；保存后重启手机生效"
 fi
 echo "- 内核模式 kernel：$( [ "$layer_kernel" = ok ] && echo 'present' || echo 'missing')  modes=${modes:-?} mtk_modes=${mtk_modes:-?}"
 echo "- 框架枚举 framework：$( [ "$layer_framework" = ok ] && echo 'present' || echo 'missing')"

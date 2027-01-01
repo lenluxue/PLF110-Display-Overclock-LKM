@@ -60,14 +60,14 @@
   position: absolute;
   top: 5px;
   bottom: 5px;
-  left: 5px;
+  left: 0;
   z-index: 0;
   width: calc((100% - 10px) / 5);
   border-radius: calc(var(--r-dock) - 6px);
   background: var(--nav-pill-bg);
   border: 1px solid var(--nav-border);
   box-shadow: var(--nav-pill-shadow);
-  transform: translateX(var(--dock-x, 0px));
+  transform: translateX(var(--dock-x, 5px));
   /* 无回弹缓动：.22,1.12,.3,1 的过冲在低端 WebView 掉帧明显，
      .2,.7,.2,1 顺滑且视觉接近 */
   transition: transform .32s cubic-bezier(.2, .7, .2, 1);
@@ -317,38 +317,24 @@
    主题专属覆盖（按 html[data-theme-id] 分节，写在最后）
    ============================================================ */
 
-/* ---------- Miuix：隐藏胶囊，实心圆底高对比 ---------- */
-html[data-theme-id="miuix"] .dock {
-  border-radius: var(--r-dock);
-}
-
-html[data-theme-id="miuix"] .dock-pill {
-  display: none;
-}
-
-html[data-theme-id="miuix"] .dock-item.active::before {
+/* ---------- MiuiX OS4：实心圆底图标；擦选时仍保留移动胶囊 ---------- */
+html[data-tabbar-style="miuix"] .dock:not(.is-scrubbing) .dock-item.active::before {
   content: "";
   position: absolute;
   inset: 0;
   margin: auto;
   z-index: -1;
-  width: 38px;
-  height: 38px;
+  top: 0;
+  bottom: 17px;
+  width: 33px;
+  height: 33px;
   border-radius: 50%;
   background: linear-gradient(135deg, var(--accent), var(--accent-2));
   box-shadow: 0 6px 14px -4px var(--nav-halo);
 }
 
-html[data-theme-id="miuix"] .dock-item.active svg {
+html[data-tabbar-style="miuix"] .dock:not(.is-scrubbing) .dock-item.active svg {
   color: var(--accent-contrast);
-}
-
-html[data-theme-id="miuix"] .dock-item {
-  color: var(--nav-text);
-}
-
-html[data-theme-id="miuix"] .dock-item.active .dock-label {
-  color: var(--accent);
 }
 
 /* ---------- Soft UI：新拟态，凹陷胶囊 + 柔光底座 ---------- */

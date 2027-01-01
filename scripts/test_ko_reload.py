@@ -26,6 +26,10 @@ exit 0
 '''
 
 MOCK_SETTINGS = r'''#!/bin/sh
+if [ -n "$FAIL_SETTINGS" ]; then
+  echo 'cmd: Failure calling service settings: Failed transaction (2147483646)' >&2
+  exit 2
+fi
 case "$1" in
   get)
     file="$FAKE/settings.$2.$3"
@@ -40,6 +44,47 @@ case "$1" in
         esac ;;
     esac ;;
   delete) rm -f "$FAKE/settings.$2.$3" ;;
+  *) exit 1 ;;
+esac
+'''
+
+MOCK_CONTENT = r'''#!/bin/sh
+command=$1
+shift
+uri=
+where=
+bind=
+while [ "$#" -gt 0 ]; do
+  case "$1" in
+    --uri) uri=$2; shift 2 ;;
+    --where) where=$2; shift 2 ;;
+    --bind) bind=$2; shift 2 ;;
+    --projection|--user|--sort) shift 2 ;;
+    *) shift ;;
+  esac
+done
+namespace=${uri##*/}
+key=$(printf '%s\n' "$where" | sed -n "s/^name='\\([^']*\\)'$/\\1/p")
+file="$FAKE/settings.$namespace.$key"
+case "$command" in
+  query)
+    [ -f "$file" ] || exit 1
+    printf 'Row: 0 value=%s\n' "$(/bin/cat "$file")" ;;
+  update)
+    value=${bind#value:s:}
+    [ -f "$file" ] || exit 1
+    printf '%s\n' "$value" > "$file"
+    case "$key" in
+      peak_refresh_rate|user_refresh_rate)
+        case "$value" in
+          120|120.0) [ -n "$NO_RATE_SWITCH" ] || : > "$FAKE/rate120" ;;
+          144|144.0) rm -f "$FAKE/rate120" ;;
+        esac ;;
+    esac
+    echo 'Updated 1 rows' ;;
+  delete)
+    rm -f "$file"
+    echo 'Deleted 1 rows' ;;
   *) exit 1 ;;
 esac
 '''
@@ -97,14 +142,19 @@ def fake_ko(marker):
 
 
 def rewrite(text, home):
-    for source, target in (
+    replacements = (
         ('/proc/sys/', str(home / 'proc/sys') + '/'),
         ('/sys/', str(home / 'sys') + '/'),
         ('/data/', str(home / 'data') + '/'),
         ('/my_product/', str(home / 'my_product') + '/'),
         ('/vendor/', str(home / 'vendor') + '/'),
-    ):
-        text = text.replace(source, target)
+    )
+    # Substitute from the original text only. Sequential replacement would
+    # rewrite a host temp path again when PLF_TEST_TMP itself is under /data.
+    for index, (source, _) in enumerate(replacements):
+        text = text.replace(source, f'@@PLF_PATH_{index}@@')
+    for index, (_, target) in enumerate(replacements):
+        text = text.replace(f'@@PLF_PATH_{index}@@', target)
     return text
 
 
@@ -120,6 +170,7 @@ def setup(base):
         ('uname', MOCK_UNAME),
         ('sleep', MOCK_SLEEP),
         ('settings', MOCK_SETTINGS),
+        ('content', MOCK_CONTENT),
         ('cat', MOCK_CAT),
         ('insmod', MOCK_INSMOD),
         ('rmmod', MOCK_RMMOD),
@@ -145,6 +196,7 @@ def setup(base):
     env = dict(os.environ, PATH=str(tools) + ':/usr/bin:/bin', FAKE=str(home))
     env.pop('KERNEL', None)
     env.pop('FAIL_INSMOD_MARKER', None)
+    env.pop('FAIL_SETTINGS', None)
     return module, webroot / 'api.sh', tools, env
 
 
@@ -197,7 +249,8 @@ def test_disabled_and_wrong_profile(base):
     assert not (base / 'trace').read_text()
     (module / 'disable').unlink()
     env['KERNEL'] = '6.1.172-android14-11-o-test'
-    assert fields(api, env)['profile'] == 'early200'
+    assert fields(api, env)['profile'] == 'early'
+    assert fields(api, env)['legacy_policy'] == '0'
     run(api, env, 'reload-ko', reject=True)
 
 
@@ -230,6 +283,17 @@ def test_invalid_upload(base):
     assert not (module / 'PLF110_Display_OC.ko.next').exists()
 
 
+def test_settings_cli_fallback(base):
+    module, api, tools, env = setup(base)
+    env['FAIL_SETTINGS'] = '1'
+    assert fields(api, env)['hot_reload_ko'] == '1'
+    run(api, env, 'reload-ko')
+    assert 'rmmod' in (base / 'trace').read_text()
+    assert (base / 'settings.system.peak_refresh_rate').read_text().strip() == '144.0'
+    assert (base / 'settings.secure.user_refresh_rate').read_text().strip() == '144'
+    assert not (base / 'data/adb/plf110_display_oc/ko-reload-failed').exists()
+
+
 def test_refuse_unload_when_still_144(base):
     module, api, tools, env = setup(base)
     before = (module / 'PLF110_Display_OC.ko').read_bytes()
@@ -243,7 +307,9 @@ def test_refuse_unload_when_still_144(base):
 
 
 if __name__ == '__main__':
-    with TemporaryDirectory(prefix='plf-ko-reload-') as temp:
+    test_tmp = Path(os.environ.get('PLF_TEST_TMP', '/data/local/tmp/临时目录/plf110-tests'))
+    test_tmp.mkdir(parents=True, exist_ok=True)
+    with TemporaryDirectory(prefix='plf-ko-reload-', dir=test_tmp) as temp:
         base = Path(temp)
         for index, test in enumerate((
             test_upload_and_reload,
@@ -251,6 +317,7 @@ if __name__ == '__main__':
             test_disabled_and_wrong_profile,
             test_rollback_and_retry,
             test_invalid_upload,
+            test_settings_cli_fallback,
             test_refuse_unload_when_still_144,
         )):
             test(base / str(index))

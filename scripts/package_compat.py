@@ -35,7 +35,7 @@ def main():
         'action.sh': 'companion/action.sh',
         'customize.sh': 'companion/customize.sh',
         'display-compat.sh': 'companion/display-compat.sh',
-        'display-200.xml': 'companion/display-200.xml',
+        'plf110-display-144.xml': 'companion/plf110-display-144.xml',
         'post-fs-data.sh': 'companion/post-fs-data.sh',
         'service.sh': 'companion/service.sh',
         'module.prop': 'companion/module.prop',
@@ -48,7 +48,10 @@ def main():
         'webroot/app.js': 'webui/app.js',
         'webroot/tabs.js': 'webui/tabs.js',
         'webroot/index.html': 'webui/index.html',
+        'webroot/css/themes.css': 'webui/css/themes.css',
         'webroot/css/base.css': 'webui/css/base.css',
+        'webroot/css/appearance.css': 'webui/css/appearance.css',
+        'webroot/css/pages.css': 'webui/css/pages.css',
         'webroot/css/dock.css': 'webui/css/dock.css',
         'webroot/css/overlay.css': 'webui/css/overlay.css',
         'webroot/js/brightness.js': 'webui/js/brightness.js',
@@ -59,8 +62,8 @@ def main():
     # Keep the flashable archive free of source-only and obsolete release notes.
     files.pop('README_165.md', None)
     # KernelSU's system.prop is consumed before post-fs-data. Keep the old
-    # bridge inactive in the ZIP; legacy policy profiles reactivate it during
-    # install while module injection is attempted early on every supported one.
+    # bridge inactive in the ZIP; kernels retaining older policy compatibility
+    # reactivate it during install while every supported kernel uses early injection.
     files['legacy-system.prop'] = files.pop('system.prop')
     files['legacy-zygisk/arm64-v8a.so'] = files.pop('zygisk/arm64-v8a.so')
 

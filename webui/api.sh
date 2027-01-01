@@ -7,6 +7,8 @@ if [ ! -r "$MODDIR/display-compat.sh" ] && [ -r "$MODDIR/companion/display-compa
 fi
 . "$MODDIR/display-compat.sh" || exit 1
 PROFILE=$(plf_profile)
+LEGACY_POLICY=0
+plf_has_legacy_policy && LEGACY_POLICY=1
 BASE_TARGET=/data/system/refresh_rate_config.xml
 POLICY_READER="$MODDIR/bin/plf110-policy-reader.dex"
 OVERRIDE_TARGET=/data/system/refresh_rate_config_user_override.xml
@@ -183,7 +185,7 @@ list_default_policy() {
             }
         ' "$BASE_TARGET"
     fi
-    choice=$(settings --user 0 get secure choice_mode_rate 2>/dev/null)
+    choice=$(plf_setting_get secure choice_mode_rate 2>/dev/null)
     case "$choice" in
         ''|*[!0-9]*) policy_mode=3 ;;
         *) if [ "$choice" -gt 120 ]; then policy_mode=8; else policy_mode=3; fi ;;
@@ -208,10 +210,10 @@ device_info() {
     [ -n "$coloros" ] || coloros=unknown
     major=$(printf '%s' "$coloros" | sed -n 's/^[Vv]*\([0-9][0-9]*\).*/\1/p')
     [ -n "$major" ] || major=0
-    # ColorOS 17 reloads the user override list only at boot, so the WebUI is
-    # read-only there: showing a switch that silently does nothing is worse.
+    # App-rate overrides live in the user override XML and take effect after a
+    # full reboot. Keep editing enabled on every supported ColorOS release.
     readonly=1
-    if [ "$major" -gt 0 ] && [ "$major" -lt 17 ] && [ "$PROFILE" = legacy ]; then readonly=0; fi
+    [ "$PROFILE" = early ] && readonly=0
     ko_loaded=0
     if [ -r "$PLF_PARAMS/status" ]; then
         ko_current_status=$(cat "$PLF_PARAMS/status" 2>/dev/null)
@@ -220,10 +222,10 @@ device_info() {
             ko_status_has "$ko_current_status" 'modes=5' && ko_loaded=1
     fi
     hot_reload_ko=0
-    if [ "$PROFILE" = legacy ] && [ "$ko_loaded" = 1 ] &&
+    if [ "$LEGACY_POLICY" = 1 ] && [ "$ko_loaded" = 1 ] &&
         ko_file_usable "$KO_FILE" &&
         [ ! -e "$MODDIR/disable" ] && [ ! -e "$MODDIR/remove" ] &&
-        command -v settings >/dev/null 2>&1 &&
+        { command -v settings >/dev/null 2>&1 || command -v content >/dev/null 2>&1; } &&
         command -v rmmod >/dev/null 2>&1 &&
         command -v insmod >/dev/null 2>&1; then
         hot_reload_ko=1
@@ -234,8 +236,8 @@ device_info() {
     [ "$hot_reload_ko" = 1 ] && ko_reload_ready=1
     ko_reload_failed=0
     [ -f "$KO_RELOAD_FAILED" ] && ko_reload_failed=1
-    printf 'coloros=%s\nmajor=%s\nreadonly=%s\nprofile=%s\nhot_reload_ko=%s\nko_candidate=%s\nko_reload_ready=%s\nko_reload_failed=%s\n' \
-        "$coloros" "$major" "$readonly" "$PROFILE" "$hot_reload_ko" "$ko_candidate" "$ko_reload_ready" "$ko_reload_failed"
+    printf 'coloros=%s\nmajor=%s\nreadonly=%s\nprofile=%s\nlegacy_policy=%s\nhot_reload_ko=%s\nko_candidate=%s\nko_reload_ready=%s\nko_reload_failed=%s\n' \
+        "$coloros" "$major" "$readonly" "$PROFILE" "$LEGACY_POLICY" "$hot_reload_ko" "$ko_candidate" "$ko_reload_ready" "$ko_reload_failed"
 }
 
 ko_status_has() {
@@ -300,9 +302,9 @@ ko_restore_setting() {
     setting_key=$2
     setting_value=$3
     case "$setting_value" in
-        ''|null) settings delete "$setting_ns" "$setting_key" >/dev/null 2>&1 ;;
+        ''|null) plf_setting_delete "$setting_ns" "$setting_key" ;;
         *[!0-9.]*) return 1 ;;
-        *) settings put "$setting_ns" "$setting_key" "$setting_value" >/dev/null 2>&1 ;;
+        *) plf_setting_put "$setting_ns" "$setting_key" "$setting_value" ;;
     esac
 }
 
@@ -384,16 +386,16 @@ ko_reload_cleanup() {
     fi
     if [ "$recovery_ok" != 1 ]; then
         ko_save_failure 'module-recovery-failed'
-        settings put system peak_refresh_rate 120.0 >/dev/null 2>&1
-        settings put secure user_refresh_rate 120 >/dev/null 2>&1
+        plf_setting_put system peak_refresh_rate 120.0 >/dev/null 2>&1
+        plf_setting_put secure user_refresh_rate 120 >/dev/null 2>&1
         code=1
     else
         if [ "$ko_settings_changed" = 1 ]; then
             if ! ko_restore_setting system peak_refresh_rate "$ko_saved_peak" ||
                 ! ko_restore_setting secure user_refresh_rate "$ko_saved_user"; then
                 ko_save_failure 'settings-restore-failed'
-                settings put system peak_refresh_rate 120.0 >/dev/null 2>&1
-                settings put secure user_refresh_rate 120 >/dev/null 2>&1
+                plf_setting_put system peak_refresh_rate 120.0 >/dev/null 2>&1
+                plf_setting_put secure user_refresh_rate 120 >/dev/null 2>&1
                 code=1
             fi
         fi
@@ -425,8 +427,8 @@ reload_ko() {
         ko_elf_is_aarch64 "$KO_FILE" || fail '当前 KO 文件无效'
     fi
 
-    ko_saved_peak=$(settings get system peak_refresh_rate 2>/dev/null) || ko_saved_peak=null
-    ko_saved_user=$(settings get secure user_refresh_rate 2>/dev/null) || ko_saved_user=null
+    ko_saved_peak=$(plf_setting_get system peak_refresh_rate 2>/dev/null) || ko_saved_peak=null
+    ko_saved_user=$(plf_setting_get secure user_refresh_rate 2>/dev/null) || ko_saved_user=null
     case "$ko_saved_peak" in ''|null) ko_saved_peak=null ;; *[!0-9.]*) fail '当前 peak_refresh_rate 值无法安全恢复' ;; esac
     case "$ko_saved_user" in ''|null) ko_saved_user=null ;; *[!0-9]*) fail '当前 user_refresh_rate 值无法安全恢复' ;; esac
 
@@ -456,8 +458,8 @@ reload_ko() {
 
     echo "[$(date '+%F %T')] WebUI KO reload started candidate=$ko_reload_candidate"
     ko_settings_changed=1
-    settings put system peak_refresh_rate 120.0 >/dev/null 2>&1 || fail '无法临时设置 120Hz 全局上限'
-    settings put secure user_refresh_rate 120 >/dev/null 2>&1 || fail '无法临时设置 120Hz 用户档位'
+    plf_setting_put system peak_refresh_rate 120.0 >/dev/null 2>&1 || fail '无法临时设置 120Hz 全局上限'
+    plf_setting_put secure user_refresh_rate 120 >/dev/null 2>&1 || fail '无法临时设置 120Hz 用户档位'
     ko_wait_for_status idle 20 || fail '尚未确认 DSI 已回到 stock 120Hz，未卸载 KO'
 
     ko_disable_attempted=1
@@ -518,7 +520,7 @@ ko_upload_begin() {
 }
 
 ko_upload_chunk() {
-    [ "$PROFILE" = legacy ] || fail '仅 legacy 内核允许暂存 KO'
+    [ "$LEGACY_POLICY" = 1 ] || fail '当前内核策略不支持暂存 KO'
     [ ! -e "$MODDIR/disable" ] && [ ! -e "$MODDIR/remove" ] || fail '模块已停用'
     [ ! -e "$KO_RELOAD_LOCK" ] && [ ! -L "$KO_RELOAD_LOCK" ] || fail 'KO 热重载正在执行'
     [ "$#" -eq 2 ] || fail '参数无效'
@@ -551,7 +553,7 @@ ko_upload_chunk() {
 }
 
 ko_upload_finish() {
-    [ "$PROFILE" = legacy ] || fail '仅 legacy 内核允许暂存 KO'
+    [ "$LEGACY_POLICY" = 1 ] || fail '当前内核策略不支持暂存 KO'
     [ ! -e "$MODDIR/disable" ] && [ ! -e "$MODDIR/remove" ] || fail '模块已停用'
     [ ! -e "$KO_RELOAD_LOCK" ] && [ ! -L "$KO_RELOAD_LOCK" ] || fail 'KO 热重载正在执行'
     [ "$#" -eq 0 ] || fail '参数无效'
@@ -928,7 +930,7 @@ case "$1" in
     restore) restore_config ;;
     boot-apply) apply_managed_overrides || fail "开机重放 WebUI 策略失败" ;;
     brightness-get|brightness-set)
-        if [ "$PROFILE" != legacy ]; then
+        if [ "$LEGACY_POLICY" != 1 ]; then
             [ "$1" = brightness-get ] || fail "当前系统不启用额外亮度补偿"
             echo 'paused=1'
         elif [ "$1" = brightness-get ]; then

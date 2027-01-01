@@ -96,7 +96,7 @@
       const itemBox = active.getBoundingClientRect();
       const measured = pill.getBoundingClientRect().width;
       const pillWidth = measured > 0 ? measured : dockBox.width / items.length;
-      const dockX = itemBox.left + itemBox.width / 2 - dockBox.left - pillWidth / 2;
+      const dockX = itemBox.left + itemBox.width / 2 - dockBox.left - dock.clientLeft - pillWidth / 2;
       if (dock.style.getPropertyValue('--dock-x') !== `${dockX}px`) {
         dock.style.setProperty('--dock-x', `${dockX}px`);
       }
@@ -217,7 +217,7 @@
       const centerX = box.left + box.width / 2;
       const measured = pill.getBoundingClientRect().width;
       const pillWidth = measured > 0 ? measured : dockBox.width / items.length;
-      dock.style.setProperty('--dock-x', `${centerX - dockBox.left - pillWidth / 2}px`);
+      dock.style.setProperty('--dock-x', `${centerX - dockBox.left - dock.clientLeft - pillWidth / 2}px`);
       dock.style.setProperty('--tooltip-x', `${tooltipAnchorX(centerX, dockBox)}px`);
     }
 

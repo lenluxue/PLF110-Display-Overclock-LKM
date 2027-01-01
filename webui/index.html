@@ -16,15 +16,16 @@
       } catch (_) {}
     })();
   </script>
-  <!-- 全部 CSS 以 <link> 直连（appkeep 同款结构，KernelSU WebView 已验证）：
-       顺序即依赖顺序：主题变量 → 基础 → 各页 → 底栏 → 弹层。
-       不用 @import、不带 ?v= 查询参数。style.css 保留为兼容聚合入口，不再引用。 -->
+  <!-- KernelSU WebView：主题变量 → 基础 → 各页 → 底栏 → 外观覆盖 → 弹层。
+       样式用本地 <link> 直连，不用 @import 或 ?v= 查询参数。 -->
   <link rel="stylesheet" href="css/themes.css">
   <link rel="stylesheet" href="css/base.css">
   <link rel="stylesheet" href="css/apps.css">
   <link rel="stylesheet" href="css/brightness.css">
   <link rel="stylesheet" href="css/status.css">
   <link rel="stylesheet" href="css/dock.css">
+  <link rel="stylesheet" href="css/appearance.css">
+  <link rel="stylesheet" href="css/pages.css">
   <link rel="stylesheet" href="css/overlay.css">
 </head>
 <body>
@@ -58,34 +59,38 @@
       <!-- ============ 应用页 ============ -->
       <div class="tab-pane active" id="pane-apps">
         <div class="readonly-banner" id="readonly-banner" hidden>
-          ColorOS 17 下为只读模式，刷新率由系统接管，这里只显示当前配置
+          当前系统策略为只读，此页仅显示配置，不允许写入
         </div>
 
         <div class="reload-hint" id="reload-hint" hidden>
           <span>配置已保存；需重启手机后由系统重新读取。模块不会重启 HWC。</span>
         </div>
 
-        <section class="status-strip" aria-label="配置状态">
-          <span class="status-light" id="status-light"></span>
-          <span id="connection-status">正在连接</span>
-        </section>
-
-        <div class="list-heading">
-          <div>
-            <h2>应用</h2>
-            <p><span id="app-count">--</span> 个已安装 <span class="count-divider">·</span> <span id="configured-count">--</span> 个手动设置</p>
+        <section class="stat-card page-card" aria-label="应用列表">
+          <div class="card-head">
+            <div class="head-left">
+              <span class="card-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="3.5" y="3.5" width="7" height="7" rx="2"/><rect x="13.5" y="3.5" width="7" height="7" rx="2"/><rect x="3.5" y="13.5" width="7" height="7" rx="2"/><rect x="13.5" y="13.5" width="7" height="7" rx="2"/></svg></span>
+              <div>
+                <h2>应用</h2>
+                <div class="muted"><span id="app-count">--</span> 个已安装 <span class="count-divider">·</span> <span id="configured-count">--</span> 个手动设置</div>
+              </div>
+            </div>
+            <span class="status-pill" id="app-connection">
+              <span class="status-light" id="status-light"></span>
+              <span id="connection-status">正在连接</span>
+            </span>
           </div>
-        </div>
 
-        <section class="controls" aria-label="筛选应用">
-          <label class="search-box">
-            <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="10.8" cy="10.8" r="6.4" stroke="currentColor" stroke-width="1.8"/><path d="m16 16 4.2 4.2" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
-            <input id="search-input" type="search" autocomplete="off" placeholder="搜索应用或包名" aria-label="搜索应用或包名">
-          </label>
-          <div class="filter-tabs" role="tablist" aria-label="应用筛选，可长按左右滑动切换" data-active-filter="all" title="长按后左右滑动切换">
-            <button type="button" class="filter-tab is-active" role="tab" aria-selected="true" data-filter="all">全部</button>
-            <button type="button" class="filter-tab" role="tab" aria-selected="false" data-filter="configured">手动</button>
-          </div>
+          <section class="controls" aria-label="筛选应用">
+            <label class="search-box">
+              <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="10.8" cy="10.8" r="6.4" stroke="currentColor" stroke-width="1.8"/><path d="m16 16 4.2 4.2" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+              <input id="search-input" type="search" autocomplete="off" placeholder="搜索应用或包名" aria-label="搜索应用或包名">
+            </label>
+            <div class="filter-tabs" role="tablist" aria-label="应用筛选，可长按左右滑动切换" data-active-filter="all" title="长按后左右滑动切换">
+              <button type="button" class="filter-tab is-active" role="tab" aria-selected="true" data-filter="all">全部</button>
+              <button type="button" class="filter-tab" role="tab" aria-selected="false" data-filter="configured">手动</button>
+            </div>
+          </section>
         </section>
 
         <section class="app-list" id="app-list" aria-live="polite" aria-busy="true">
@@ -96,9 +101,12 @@
       <!-- ============ 亮度页 ============ -->
       <div class="tab-pane" id="pane-brightness">
         <div class="list-heading">
-          <div>
-            <h2>亮度补偿</h2>
-            <p>144Hz 链路下的面板观感校准，热生效，无需重启</p>
+          <div class="head-left">
+            <span class="card-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M6.76 4.84l-1.8-1.79-1.41 1.41 1.79 1.79 1.42-1.41zM4 10.5H1v2h3v-2zm9-9.95h-2V3.5h2V.55zm7.45 3.91l-1.41-1.41-1.79 1.79 1.41 1.41 1.79-1.79zm-3.21 13.7l1.79 1.8 1.41-1.41-1.8-1.79-1.4 1.4zM20 10.5v2h3v-2h-3zm-8-5a6.5 6.5 0 100 13 6.5 6.5 0 000-13zm-1 16.95h2V19.5h-2v2.95zm-7.45-3.91l1.41 1.41 1.79-1.8-1.41-1.41-1.79 1.8z"/></svg></span>
+            <div>
+              <h2>亮度补偿</h2>
+              <p>144Hz 链路下的面板观感校准，热生效，无需重启</p>
+            </div>
           </div>
           <div class="worker-badge" id="br-worker-badge" data-state="offline">
             <span class="worker-dot"></span><span id="br-worker-text">worker 检测中</span>
@@ -120,7 +128,15 @@
         </section>
 
         <section class="stat-card">
-          <div class="about-sec">增益</div>
+          <div class="card-head">
+            <div class="head-left">
+              <span class="card-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 7h10v2H4V7zm0 8h6v2H4v-2zm14-8h2v10h-2V7zM7 11h2v2H7v-2zm7 0h2v2h-2v-2z"/></svg></span>
+              <div>
+                <h2>增益调节</h2>
+                <div class="muted">70–100% 全局亮度补偿</div>
+              </div>
+            </div>
+          </div>
           <input type="range" class="gain-slider" id="br-gain-slider" min="70" max="100" step="0.1" value="92" aria-label="亮度增益">
           <div class="gain-ticks" aria-hidden="true">
             <span>70</span><span>80</span><span>90</span><span>100</span>
@@ -133,6 +149,15 @@
         </section>
 
         <section class="stat-card">
+          <div class="card-head">
+            <div class="head-left">
+              <span class="card-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 7h10v2H4V7zm0 8h6v2H4v-2zm14-8h2v10h-2V7zM7 11h2v2H7v-2zm7 0h2v2h-2v-2z"/></svg></span>
+              <div>
+                <h2>同步与曲线</h2>
+                <div class="muted">内核补偿与分段亮度曲线</div>
+              </div>
+            </div>
+          </div>
           <div class="switch-row">
             <div class="switch-copy">
               <strong>内核同步</strong>
@@ -154,10 +179,13 @@
         </section>
 
         <section class="stat-card curve-card" id="br-curve-card">
-          <div class="curve-head">
-            <div>
-              <div class="about-sec">增益曲线</div>
-              <p class="br-note">拖动圆点调整 · 横轴为系统亮度请求（2–3515），纵轴为增益</p>
+          <div class="curve-head card-head">
+            <div class="head-left">
+              <span class="card-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 19h16v2H2V3h2v16zm3-6h2v4H7v-4zm4-5h2v9h-2V8zm4 3h2v6h-2v-6z"/></svg></span>
+              <div>
+                <h2>增益曲线</h2>
+                <div class="muted">拖动圆点调整 · 横轴为亮度请求（2–3515）</div>
+              </div>
             </div>
             <button type="button" class="text-button" id="br-curve-reset">重置曲线</button>
           </div>
@@ -207,26 +235,38 @@
       <!-- ============ 重载页 ============ -->
       <div class="tab-pane" id="pane-reload">
         <div class="list-heading">
-          <div>
-            <h2>KO 热重载</h2>
-            <p>临时 Root 测试：先回到 stock 120Hz，再替换/加载 KO</p>
+          <div class="head-left">
+            <span class="card-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 4V1L8 5l4 4V6a6 6 0 015.7 7.9l1.5 1.1A8 8 0 0012 4zm0 14a6 6 0 01-5.7-7.9L4.8 9A8 8 0 0012 20v3l4-4-4-4v3z"/></svg></span>
+            <div>
+              <h2>KO 热重载</h2>
+              <p>临时 Root 测试：先回到 stock 120Hz，再替换/加载 KO</p>
+            </div>
           </div>
         </div>
 
-        <div class="reload-hint reload-ko-hint" id="reload-ko-hint" hidden>
-          <span>操作会临时把刷新率上限降到 120Hz，确认 DSI 回到 stock link 后才卸载 KO；失败会尝试恢复旧 KO。</span>
-          <div class="reload-ko-actions">
-            <button class="reload-button" id="reload-ko-select" type="button">选择 KO</button>
-            <button class="reload-button" id="reload-ko-action" type="button">热重载</button>
+        <section class="stat-card page-card">
+          <div class="card-head">
+            <div class="head-left">
+              <span class="card-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M8 3h8l1 3h3v15H4V6h3l1-3zm1 5h6v2H9V8zm0 4h6v2H9v-2z"/></svg></span>
+              <div>
+                <h2>热重载操作</h2>
+                <div class="muted">先降低刷新率上限，再替换 / 加载内核模块</div>
+              </div>
+            </div>
           </div>
-        </div>
-        <div class="reload-hint" id="reload-ko-unavailable" hidden>
-          <span>当前系统不支持热重载：需要 legacy 内核，且 KO 已完整启用。</span>
-        </div>
-        <input id="reload-ko-file" type="file" accept=".ko,application/octet-stream" hidden>
 
-        <section class="stat-card">
-          <div class="about-sec">操作说明</div>
+          <div class="reload-hint reload-ko-hint" id="reload-ko-hint" hidden>
+            <span>操作会临时把刷新率上限降到 120Hz，确认 DSI 回到 stock link 后才卸载 KO；失败会尝试恢复旧 KO。</span>
+            <div class="reload-ko-actions">
+              <button class="reload-button" id="reload-ko-select" type="button">选择 KO</button>
+              <button class="reload-button" id="reload-ko-action" type="button">热重载</button>
+            </div>
+          </div>
+          <div class="reload-hint" id="reload-ko-unavailable" hidden>
+            <span>当前内核或 KO 状态不支持热重载；需兼容内核且 KO 已完整启用。</span>
+          </div>
+          <input id="reload-ko-file" type="file" accept=".ko,application/octet-stream" hidden>
+
           <p class="br-note">支持上传新的 .ko 测试模块，或直接重载当前 KO。操作期间屏幕可能短暂闪烁，但不会重启 HWC/SurfaceFlinger。</p>
           <p class="br-note">请在屏幕点亮、没有游戏/投屏/指纹解锁时操作。恢复旧 KO 失败时会保留 120Hz 上限并提示重启。</p>
         </section>
@@ -235,9 +275,12 @@
       <!-- ============ 状态页 ============ -->
       <div class="tab-pane" id="pane-status">
         <div class="list-heading">
-          <div>
-            <h2>运行状态</h2>
-            <p>刷新率四层链路与内核读数</p>
+          <div class="head-left">
+            <span class="card-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 18h3V9H4v9zm6 0h3V4h-3v14zm6 0h3v-6h-3v6z"/></svg></span>
+            <div>
+              <h2>运行状态</h2>
+              <p>刷新率四层链路与内核读数</p>
+            </div>
           </div>
         </div>
 
@@ -250,7 +293,15 @@
         </section>
 
         <section class="stat-card" id="layer-card">
-          <div class="about-sec">刷新率四层</div>
+          <div class="card-head">
+            <div class="head-left">
+              <span class="card-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 5h16v3H4V5zm0 6h16v3H4v-3zm0 6h16v3H4v-3z"/></svg></span>
+              <div>
+                <h2>刷新率四层</h2>
+                <div class="muted">配置、设置、内核与框架枚举</div>
+              </div>
+            </div>
+          </div>
           <div class="layer-list" id="layer-list">
             <div class="layer-row" data-layer="xml_ceiling"><span class="layer-index">1</span><div class="layer-copy"><strong>配置上限</strong><span>原厂 XML 的 maxrefreshsettings</span></div><span class="layer-state" data-state="wait">--</span></div>
             <div class="layer-row" data-layer="settings"><span class="layer-index">2</span><div class="layer-copy"><strong>设置数据库</strong><span>peak / user 全局上限</span></div><span class="layer-state" data-state="wait">--</span></div>
@@ -260,7 +311,15 @@
         </section>
 
         <section class="stat-card">
-          <div class="about-sec">内核链路</div>
+          <div class="card-head">
+            <div class="head-left">
+              <span class="card-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M8 3h8v4h4v10h-4v4H8v-4H4V7h4V3zm0 6H6v6h2v-2h8v2h2V9h-2v2H8V9z"/></svg></span>
+              <div>
+                <h2>内核链路</h2>
+                <div class="muted">KO 捕获、模式表与枚举钩子</div>
+              </div>
+            </div>
+          </div>
           <div class="tele-grid">
             <div class="tele-cell"><div class="tele-label">安装状态</div><div class="tele-val" id="tele-installed">--</div></div>
             <div class="tele-cell"><div class="tele-label">捕获 DSI</div><div class="tele-val" id="tele-captured">--</div></div>
@@ -276,7 +335,15 @@
         </section>
 
         <section class="stat-card">
-          <div class="about-sec">亮度链路</div>
+          <div class="card-head">
+            <div class="head-left">
+              <span class="card-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M6.76 4.84l-1.8-1.79-1.41 1.41 1.79 1.79 1.42-1.41zM4 10.5H1v2h3v-2zm9-9.95h-2V3.5h2V.55zm7.45 3.91l-1.41-1.41-1.79 1.79 1.41 1.41 1.79-1.79zm-3.21 13.7l1.79 1.8 1.41-1.41-1.8-1.79-1.4 1.4zM20 10.5v2h3v-2h-3zm-8-5a6.5 6.5 0 100 13 6.5 6.5 0 000-13zm-1 16.95h2V19.5h-2v2.95zm-7.45-3.91l1.41 1.41 1.79-1.8-1.41-1.41-1.79 1.8z"/></svg></span>
+              <div>
+                <h2>亮度链路</h2>
+                <div class="muted">内核同步与亮度补偿读数</div>
+              </div>
+            </div>
+          </div>
           <div class="tele-grid">
             <div class="tele-cell"><div class="tele-label">同步</div><div class="tele-val" id="tele-br-enabled">--</div></div>
             <div class="tele-cell"><div class="tele-label">live 钩子</div><div class="tele-val" id="tele-br-live">--</div></div>
@@ -288,7 +355,15 @@
         </section>
 
         <section class="stat-card">
-          <div class="about-sec">设备</div>
+          <div class="card-head">
+            <div class="head-left">
+              <span class="card-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="5" y="2.5" width="14" height="19" rx="3"/><rect x="9" y="5.5" width="6" height="1.6" rx=".8"/><rect x="10" y="17.5" width="4" height="1.4" rx=".7"/></svg></span>
+              <div>
+                <h2>设备</h2>
+                <div class="muted">机型、系统与刷新率上限</div>
+              </div>
+            </div>
+          </div>
           <div class="about-grid">
             <div class="tele-cell"><div class="tele-label">机型</div><div class="tele-val about-val" id="about-device"></div></div>
             <div class="tele-cell"><div class="tele-label">ColorOS</div><div class="tele-val about-val" id="about-coloros"></div></div>
@@ -302,7 +377,16 @@
 
       <!-- ============ 关于页 ============ -->
       <div class="tab-pane" id="pane-about">
-        <div class="list-heading"><h2>关于</h2></div>
+        <div class="list-heading">
+          <div class="head-left">
+            <span class="card-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 2a10 10 0 100 20 10 10 0 000-20zm1 15h-2v-6h2v6zm0-8h-2V7h2v2z"/></svg></span>
+            <div>
+              <h2>关于</h2>
+              <p>模块版本、设备环境与外观入口</p>
+            </div>
+          </div>
+          <a class="repo-link" href="#appearance-settings">界面外观</a>
+        </div>
 
         <section class="stat-card">
           <div class="about-head">
@@ -320,7 +404,15 @@
         </section>
 
         <section class="stat-card">
-          <div class="about-sec">设备与环境</div>
+          <div class="card-head">
+            <div class="head-left">
+              <span class="card-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="5" y="2.5" width="14" height="19" rx="3"/><rect x="9" y="5.5" width="6" height="1.6" rx=".8"/><rect x="10" y="17.5" width="4" height="1.4" rx=".7"/></svg></span>
+              <div>
+                <h2>设备与环境</h2>
+                <div class="muted">机型、系统与当前刷新率上限</div>
+              </div>
+            </div>
+          </div>
           <div class="about-grid">
             <div class="tele-cell"><div class="tele-label">机型</div><div class="tele-val about-val" id="about-model"></div></div>
             <div class="tele-cell"><div class="tele-label">ColorOS</div><div class="tele-val about-val" id="about-coloros"></div></div>
@@ -331,60 +423,122 @@
           </div>
         </section>
 
+        <section class="stat-card appearance-card" id="appearance-settings">
+          <div class="card-head">
+            <div class="head-left">
+              <span class="card-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 3a9 9 0 000 18c1.1 0 2-.9 2-2 0-.5-.2-.9-.5-1.2-.3-.3-.5-.7-.5-1.2 0-1.1.9-2 2-2h2.4A4.6 4.6 0 0022 10 7 7 0 0012 3zm-4.5 9a1.5 1.5 0 110-3 1.5 1.5 0 010 3zm2-4a1.5 1.5 0 110-3 1.5 1.5 0 010 3zm5 0a1.5 1.5 0 110-3 1.5 1.5 0 010 3zm2.5 4a1.5 1.5 0 110-3 1.5 1.5 0 010 3z"/></svg></span>
+              <div>
+                <h2>界面外观</h2>
+                <div class="muted">风格与底栏即时生效</div>
+              </div>
+            </div>
+            <span id="wallpaperTag" class="pill">主题默认</span>
+          </div>
+          <div class="field">
+            <div class="row"><div class="label">界面风格</div><span id="styleTag" class="pill">MD4 表现力</span></div>
+            <div class="style-tiles" id="theme-picker" role="group" aria-label="界面风格">
+              <button type="button" class="style-tile active" data-theme-id="md4" aria-pressed="true">
+                <div class="prev prev-md4"><div class="p-card"><div class="p-bar"></div><div class="p-line"></div><div class="p-line short"></div><div class="p-chip"></div></div></div>
+                <div class="tile-title"><span>MD4 表现力</span><span class="check" aria-hidden="true">✓</span></div>
+                <div class="tile-desc">立体色调容器 · 灵动几何</div>
+              </button>
+              <button type="button" class="style-tile" data-theme-id="glass" aria-pressed="false">
+                <div class="prev prev-glass"><div class="p-card"><div class="p-bar"></div><div class="p-line"></div><div class="p-line short"></div><div class="p-chip"></div></div></div>
+                <div class="tile-title"><span>液态玻璃</span><span class="check" aria-hidden="true">✓</span></div>
+                <div class="tile-desc">通透玻璃 · 壁纸氛围</div>
+              </button>
+              <button type="button" class="style-tile" data-theme-id="m3" aria-pressed="false">
+                <div class="prev prev-m3"><div class="p-card"><div class="p-bar"></div><div class="p-line"></div><div class="p-line short"></div><div class="p-chip"></div></div></div>
+                <div class="tile-title"><span>Material 3</span><span class="check" aria-hidden="true">✓</span></div>
+                <div class="tile-desc">中性色调 · 标准层级</div>
+              </button>
+              <button type="button" class="style-tile" data-theme-id="miuix" aria-pressed="false">
+                <div class="prev prev-miuix"><div class="p-card"><div class="p-bar"></div><div class="p-line"></div><div class="p-line short"></div><div class="p-chip"></div></div></div>
+                <div class="tile-title"><span>Miuix</span><span class="check" aria-hidden="true">✓</span></div>
+                <div class="tile-desc">大圆角卡片 · 高对比</div>
+              </button>
+              <button type="button" class="style-tile" data-theme-id="soft" aria-pressed="false">
+                <div class="prev prev-soft"><div class="p-card"><div class="p-bar"></div><div class="p-line"></div><div class="p-line short"></div><div class="p-chip"></div></div></div>
+                <div class="tile-title"><span>Soft UI</span><span class="check" aria-hidden="true">✓</span></div>
+                <div class="tile-desc">新拟态柔光 · 圆润内阴影</div>
+              </button>
+            </div>
+          </div>
+        </section>
+
         <section class="stat-card appearance-card">
-          <div class="appearance-head">
-            <span class="appearance-icon" aria-hidden="true">
-              <svg viewBox="0 0 24 24" fill="none"><path d="M12 3a9 9 0 1 0 0 18h1.4a1.8 1.8 0 0 0 1.4-2.9 1.8 1.8 0 0 1 1.4-2.9H18a3 3 0 0 0 3-3A9 9 0 0 0 12 3Z" stroke="currentColor" stroke-width="1.7"/><circle cx="7.8" cy="10" r="1.1" fill="currentColor"/><circle cx="11.2" cy="7.4" r="1.1" fill="currentColor"/><circle cx="15.2" cy="8.4" r="1.1" fill="currentColor"/></svg>
-            </span>
-            <div>
-              <h2>界面外观</h2>
-              <p>风格与底栏即时生效</p>
+          <div class="card-head">
+            <div class="head-left">
+              <span class="card-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M11 1h2v4h-2V1zm0 18h2v4h-2v-4zM1 11h4v2H1v-2zm18 0h4v2h-4v-2zM4.2 4.2l2.8 2.8-1.4 1.4L2.8 5.6l1.4-1.4zm12.8 12.8l2.8 2.8-1.4 1.4-2.8-2.8 1.4-1.4zM4.2 19.8l-1.4-1.4 2.8-2.8 1.4 1.4-2.8 2.8zm12.8-12.8l-1.4-1.4 2.8-2.8 1.4 1.4-2.8 2.8zM12 7a5 5 0 110 10 5 5 0 010-10z"/></svg></span>
+              <div>
+                <h2>主题与颜色</h2>
+                <div class="muted">跟随系统或手动切换</div>
+              </div>
             </div>
           </div>
-          <div class="about-sec">界面风格</div>
-          <p class="br-note">风格与底栏即时生效；五套 UI 方向，跟随系统深浅色，选择保存在本机。</p>
-          <div class="theme-picker" id="theme-picker" role="radiogroup" aria-label="设计语言">
-            <button type="button" class="theme-chip" data-theme-id="md4" role="radio" aria-checked="true">
-              <span class="theme-swatch sw-md4" aria-hidden="true"><span class="sw-dot"></span><span class="sw-bar"></span></span>
-              <span class="theme-chip-copy"><strong>MD4 表现力</strong><span>立体色调 · 28px 圆角 · 灵动几何</span></span>
-            </button>
-            <button type="button" class="theme-chip" data-theme-id="glass" role="radio" aria-checked="false">
-              <span class="theme-swatch sw-glass" aria-hidden="true"><span class="sw-dot"></span><span class="sw-bar"></span></span>
-              <span class="theme-chip-copy"><strong>液态玻璃</strong><span>通透 · 壁纸氛围 · 胶囊悬浮</span></span>
-            </button>
-            <button type="button" class="theme-chip" data-theme-id="m3" role="radio" aria-checked="false">
-              <span class="theme-swatch sw-m3" aria-hidden="true"><span class="sw-dot"></span><span class="sw-bar"></span></span>
-              <span class="theme-chip-copy"><strong>Material 3</strong><span>中性克制 · 层级清楚 · 低阴影</span></span>
-            </button>
-            <button type="button" class="theme-chip" data-theme-id="miuix" role="radio" aria-checked="false">
-              <span class="theme-swatch sw-miuix" aria-hidden="true"><span class="sw-dot"></span><span class="sw-bar"></span></span>
-              <span class="theme-chip-copy"><strong>Miuix</strong><span>大圆角 · 高对比 · 实心强调</span></span>
-            </button>
-            <button type="button" class="theme-chip" data-theme-id="soft" role="radio" aria-checked="false">
-              <span class="theme-swatch sw-soft" aria-hidden="true"><span class="sw-dot"></span><span class="sw-bar"></span></span>
-              <span class="theme-chip-copy"><strong>Soft UI</strong><span>新拟态 · 柔光 · 按压凹陷</span></span>
-            </button>
-          </div>
-          <div class="about-sec appearance-sub">主题与颜色</div>
-          <div class="md-seg-switch theme-switch" id="theme-switch" role="radiogroup" aria-label="外观">
-            <button class="md-seg-opt active" type="button" data-theme-mode="auto" role="radio" aria-checked="true">跟随系统</button>
-            <button class="md-seg-opt" type="button" data-theme-mode="light" role="radio" aria-checked="false">浅色</button>
-            <button class="md-seg-opt" type="button" data-theme-mode="dark" role="radio" aria-checked="false">深色</button>
-          </div>
-          <div class="about-sec appearance-sub">底栏与反馈</div>
-          <div class="switch-row appearance-haptic" id="haptic-row">
-            <div class="switch-copy">
-              <strong>系统触感反馈</strong>
-              <span>底栏长按/擦选时调用系统振动；宿主不支持时无效</span>
+          <div class="field">
+            <div class="row"><div class="label">深浅色模式</div></div>
+            <div class="theme-chips" id="theme-switch" role="group" aria-label="深浅色模式">
+              <button type="button" class="chip" data-theme-mode="auto" aria-pressed="true"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a9 9 0 100 18V3z"/></svg><span>跟随系统</span></button>
+              <button type="button" class="chip" data-theme-mode="light" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 6a6 6 0 100 12 6 6 0 000-12zM11 1h2v4h-2V1zm0 18h2v4h-2v-4zM1 11h4v2H1v-2zm18 0h4v2h-4v-2z"/></svg><span>浅色</span></button>
+              <button type="button" class="chip" data-theme-mode="dark" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.5A8 8 0 019.5 4 8.5 8.5 0 1020 14.5z"/></svg><span>深色</span></button>
             </div>
-            <button type="button" class="switch" id="haptic-toggle" role="switch" aria-checked="true" aria-label="系统触感反馈">
-              <span class="switch-knob"></span>
-            </button>
+          </div>
+          <div class="field">
+            <div class="row"><div class="label">界面强调色</div><button id="wallpaperPick" type="button" class="pill-btn">从图片取色</button></div>
+            <input id="wallpaperInput" type="file" accept="image/png,image/jpeg,image/webp" hidden>
+            <div id="swatches" class="swatches" role="group" aria-label="界面强调色"></div>
+            <div id="accentStatus" class="accent-status" role="status" aria-live="polite" hidden></div>
+          </div>
+        </section>
+
+        <section class="stat-card appearance-card">
+          <div class="card-head">
+            <div class="head-left">
+              <span class="card-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path fill-rule="evenodd" d="M4 4h16a2 2 0 012 2v12a2 2 0 01-2 2H4a2 2 0 01-2-2V6a2 2 0 012-2zm0 9v5h16v-5H4z"/></svg></span>
+              <div>
+                <h2>底栏与反馈</h2>
+                <div class="muted">样式、触感与动效</div>
+              </div>
+            </div>
+          </div>
+          <div class="field">
+            <div class="row">
+              <div class="label">底栏样式</div>
+              <div class="menu-wrap">
+                <button id="tabbarValue" type="button" class="pill-btn" aria-haspopup="menu" aria-controls="tabbarMenu" aria-expanded="false">悬浮</button>
+                <div id="tabbarMenu" class="menu" role="menu" aria-label="底栏样式" hidden>
+                  <button class="menu-item" type="button" role="menuitemradio" data-tabbar="docked" aria-checked="false"><span>贴底</span><span class="tick" aria-hidden="true">✓</span></button>
+                  <button class="menu-item" type="button" role="menuitemradio" data-tabbar="floating" aria-checked="true"><span>悬浮</span><span class="tick" aria-hidden="true">✓</span></button>
+                  <button class="menu-item" type="button" role="menuitemradio" data-tabbar="glass" aria-checked="false"><span>液态玻璃</span><span class="tick" aria-hidden="true">✓</span></button>
+                  <button class="menu-item" type="button" role="menuitemradio" data-tabbar="miuix" aria-checked="false"><span>MiuiX OS4</span><span class="tick" aria-hidden="true">✓</span></button>
+                </div>
+              </div>
+            </div>
+          </div>
+          <div class="field">
+            <div class="switch-row" id="haptic-row">
+              <div class="switch-copy">
+                <strong>系统触感反馈</strong>
+                <span>长按或拖动底栏时振动；取决于管理器支持</span>
+              </div>
+              <button type="button" class="switch" id="haptic-toggle" role="switch" aria-checked="true" aria-label="系统触感反馈">
+                <span class="switch-knob"></span>
+              </button>
+            </div>
           </div>
         </section>
 
         <section class="stat-card">
-          <div class="about-sec">功能</div>
+          <div class="card-head">
+            <div class="head-left">
+              <span class="card-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M9.2 16.6 4.6 12l1.4-1.4 3.2 3.2 8.8-8.8L19.4 6 9.2 16.6z"/></svg></span>
+              <div>
+                <h2>功能</h2>
+                <div class="muted">模块主要能力</div>
+              </div>
+            </div>
+          </div>
           <ul class="about-list">
             <li>新增 144Hz 模式，沿用原厂时序与链路参数</li>
             <li>ColorOS 原生接管刷新率调度，模块只补缺失档位</li>
@@ -396,7 +550,15 @@
         </section>
 
         <section class="stat-card">
-          <div class="about-sec">本模块</div>
+          <div class="card-head">
+            <div class="head-left">
+              <span class="card-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M9 7 4 12l5 5 1.4-1.4L6.8 12l3.6-3.6L9 7zm6 0-1.4 1.4L17.2 12l-3.6 3.6L15 17l5-5-5-5z"/></svg></span>
+              <div>
+                <h2>本模块</h2>
+                <div class="muted">源码与更新日志</div>
+              </div>
+            </div>
+          </div>
           <div class="about-links">
             <a href="https://github.com/lenluxue/PLF110-Display-Overclock-LKM" target="_blank" rel="noopener">GitHub</a>
             <a href="https://gitee.com/lenluxue/PLF110-Display-Overclock-LKM" target="_blank" rel="noopener">Gitee</a>
@@ -406,7 +568,15 @@
         </section>
 
         <section class="stat-card">
-          <div class="about-sec">其他模块</div>
+          <div class="card-head">
+            <div class="head-left">
+              <span class="card-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 5h16v4H4V5zm0 6h16v4H4v-4zm0 6h16v2H4v-2z"/></svg></span>
+              <div>
+                <h2>其他模块</h2>
+                <div class="muted">同一维护者的配套项目</div>
+              </div>
+            </div>
+          </div>
           <ul class="repo-list">
             <li>
               <div class="repo-copy">

@@ -12,6 +12,9 @@ USER_OVERRIDE_STATE="$STATE_DIR/refresh_rate_config_user_override.state"
 USER_OVERRIDE_BACKUP="$STATE_DIR/refresh_rate_config_user_override.original.xml"
 SETTINGS_STATE="$STATE_DIR/refresh_settings.original"
 
+# Reuse the settings CLI/provider fallback used by service and WebUI.
+[ -r "$MODDIR/display-compat.sh" ] && . "$MODDIR/display-compat.sh" || true
+
 log_uninstall() {
     echo "[$(date '+%F %T')] uninstall: $*" >> "$LOG" 2>/dev/null
 }
@@ -129,21 +132,21 @@ restore_refresh_settings() {
     saved_user=$(sed -n 's/^user=//p' "$SETTINGS_STATE" 2>/dev/null | head -n 1)
     case "$saved_peak" in
         ''|-)
-            settings delete system peak_refresh_rate >/dev/null 2>&1
+            plf_setting_delete system peak_refresh_rate >/dev/null 2>&1
             log_uninstall "peak_refresh_rate cleared (absent before install)"
             ;;
         *)
-            settings put system peak_refresh_rate "$saved_peak" >/dev/null 2>&1
+            plf_setting_put system peak_refresh_rate "$saved_peak" >/dev/null 2>&1
             log_uninstall "peak_refresh_rate restored to $saved_peak"
             ;;
     esac
     case "$saved_user" in
         ''|-)
-            settings delete secure user_refresh_rate >/dev/null 2>&1
+            plf_setting_delete secure user_refresh_rate >/dev/null 2>&1
             log_uninstall "user_refresh_rate cleared (absent before install)"
             ;;
         *)
-            settings put secure user_refresh_rate "$saved_user" >/dev/null 2>&1
+            plf_setting_put secure user_refresh_rate "$saved_user" >/dev/null 2>&1
             log_uninstall "user_refresh_rate restored to $saved_user"
             ;;
     esac

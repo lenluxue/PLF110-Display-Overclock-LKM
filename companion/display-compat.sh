@@ -5,15 +5,64 @@ PLF_DSI=/sys/class/drm/card0-DSI-1
 
 plf_profile() {
     kernel=$(uname -r)
-    # Keep policy profiles separate from injection timing. 6.1.172 uses the
-    # ColorOS-17-safe early profile; the older profiles retain their policy
-    # assets and workers, but their KO is also attempted before HWC/SF starts.
+    # Every supported kernel uses the same early, pre-HWC injection route.
     # Routing is by kernel version only, never by spoofable build labels.
     case "${kernel%%-*}" in
-        6.1.172) echo early200 ;;
-        6.1.157|6.1.134|6.1.118|6.1.115) echo legacy ;;
+        6.1.172|6.1.157|6.1.134) echo early ;;
         *) echo unsupported ;;
     esac
+}
+
+# Older ColorOS policy assets/workers are independent from the injection
+# route. Keep them only on the two kernels that previously used that policy.
+plf_has_legacy_policy() {
+    kernel=$(uname -r)
+    case "${kernel%%-*}" in
+        6.1.157|6.1.134) return 0 ;;
+        *) return 1 ;;
+    esac
+}
+
+# ColorOS 17 can reject the `settings` CLI with "Failed transaction" while
+# the settings ContentProvider remains usable. Keep the CLI as the primary
+# path and fall back to `content` so refresh-rate read/write still works.
+plf_setting_get() {
+    setting_ns=$1
+    setting_key=$2
+    setting_out=$(content query --user 0 --uri "content://settings/$setting_ns" \
+        --projection value --where "name='$setting_key'" 2>/dev/null) || setting_out=
+    if [ -n "$setting_out" ]; then
+        setting_out=$(printf '%s\n' "$setting_out" | sed -n 's/^Row: [0-9][0-9]* .*value=//p' | head -n 1)
+        if [ -n "$setting_out" ]; then
+            printf '%s\n' "$setting_out"
+            return 0
+        fi
+    fi
+    settings get "$setting_ns" "$setting_key" 2>/dev/null
+}
+
+plf_setting_put() {
+    setting_ns=$1
+    setting_key=$2
+    setting_value=$3
+    if content update --user 0 --uri "content://settings/$setting_ns" \
+        --bind "name:s:$setting_key" --bind "value:s:$setting_value" \
+        --where "name='$setting_key'" >/dev/null 2>&1; then
+        setting_out=$(content query --user 0 --uri "content://settings/$setting_ns" \
+            --projection value --where "name='$setting_key'" 2>/dev/null) || setting_out=
+        [ -n "$setting_out" ] && return 0
+    fi
+    settings put "$setting_ns" "$setting_key" "$setting_value" >/dev/null 2>&1
+}
+
+plf_setting_delete() {
+    setting_ns=$1
+    setting_key=$2
+    if content delete --user 0 --uri "content://settings/$setting_ns" \
+        --where "name='$setting_key'" >/dev/null 2>&1; then
+        return 0
+    fi
+    settings delete "$setting_ns" "$setting_key" >/dev/null 2>&1
 }
 
 plf_before_composer() {
@@ -59,8 +108,8 @@ plf_kernel_injection_ready() {
 
 # Only called from blocking post-fs-data, never by the late service or UI.
 # Every supported kernel uses this one pre-HWC module injection attempt. The
-# policy profile remains separate: legacy kernels keep their policy assets and
-# workers, while early200 keeps its read-only framework path.
+# Policy compatibility is tracked separately by plf_has_legacy_policy(); the
+# profile itself always describes the single early-injection route.
 plf_try_early_injection() {
     profile=$(plf_profile)
     plf_before_composer || { echo "$profile: HWC/SF already started"; return 1; }
@@ -70,7 +119,7 @@ plf_try_early_injection() {
     }
     # Before the first probe, DRM can report unknown on a bound DSI panel.
     case "$(cat "$PLF_DSI/status")" in connected|unknown) ;; *) return 1 ;; esac
-    [ ! -d "${PLF_PARAMS%/*}" ] || { echo 'early200: already loaded, not touching'; return 1; }
+    [ ! -d "${PLF_PARAMS%/*}" ] || { echo 'early: already loaded, not touching'; return 1; }
     plf_before_composer && insmod "$MODDIR/PLF110_Display_OC.ko" || return 1
     [ -r "$PLF_PARAMS/status" ] || return 1
     status=$(cat "$PLF_PARAMS/status") || return 1
@@ -93,9 +142,6 @@ plf_try_early_injection() {
         *) return 1 ;;
     esac
 }
-
-# Compatibility alias for local tooling that still calls the old helper name.
-plf_try_early200() { plf_try_early_injection "$@"; }
 
 # Parse only actual mode records belonging to the internal 1080x2392 panel.
 # Ignore saved mUserPreferredMode, requested rates and external displays.

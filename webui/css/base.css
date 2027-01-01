@@ -2,7 +2,7 @@
 /* PLF110 Display Overclock · WebUI 基础组件样式（base）
  *
  * 职责：全局重置、状态类契约（JS 依赖）、顶栏、标题、
- * 状态条、卡片、遥测网格、按钮、分段开关、主题选择、
+ * 状态条、卡片、遥测网格、按钮、
  * 提示条与关于页组件。
  *
  * 依赖：themes.css 提供全部设计变量（颜色/圆角/阴影/动效），
@@ -16,8 +16,6 @@
  *   .status-light               默认加载态（脉冲）
  *   .status-light.is-ready      就绪（--ok + 微光晕）
  *   .status-light.is-error      错误（--bad）
- *   .md-seg-opt.active          分段开关选中
- *   .theme-chip[aria-checked]   主题卡选中
  */
 
 /* ==================== 1. 基础重置 ==================== */
@@ -105,17 +103,20 @@ button {
   display: flex;
   align-items: center;
   gap: 12px;
-  padding: 16px 0 10px;
+  padding: calc(18px + env(safe-area-inset-top)) 0 14px;
+  margin-bottom: 12px;
+  border-bottom: 1px solid var(--border-subtle);
 }
 
 .brand-mark {
-  width: 40px;
-  height: 40px;
+  width: 44px;
+  height: 44px;
   flex: none;
   overflow: hidden;
   background: var(--surface-2);
   border: 1px solid var(--border-subtle);
-  border-radius: 12px;
+  border-radius: 15px;
+  box-shadow: var(--shadow-card);
 }
 
 .brand-mark img {
@@ -130,7 +131,7 @@ button {
 }
 
 .heading-copy h1 {
-  font-size: 20px;
+  font-size: 21px;
   font-weight: 700;
   letter-spacing: .2px;
 }
@@ -191,18 +192,20 @@ button {
   align-items: flex-end;
   justify-content: space-between;
   gap: 10px;
-  margin: 14px 0 10px;
+  margin: 16px 0 14px;
 }
 
 .list-heading h2 {
-  font-size: 17px;
+  font-size: 22px;
   font-weight: 700;
+  line-height: 1.2;
 }
 
 .list-heading p {
-  margin-top: 3px;
+  margin-top: 5px;
   color: var(--muted);
-  font-size: 12px;
+  font-size: 13px;
+  line-height: 1.45;
 }
 
 /* ==================== 6. 状态条与状态灯 ==================== */
@@ -273,11 +276,10 @@ button {
 
 /* 卡片小节标题 */
 .about-sec {
-  margin-bottom: 10px;
-  color: var(--muted);
-  font-size: 12px;
-  font-weight: 600;
-  letter-spacing: .4px;
+  margin-bottom: 12px;
+  color: var(--text);
+  font-size: 14px;
+  font-weight: 700;
 }
 
 /* ==================== 9. 遥测网格（状态页） ==================== */
@@ -417,222 +419,6 @@ button {
   font-weight: 600;
   cursor: pointer;
   transition: transform var(--dur), color var(--dur);
-}
-
-/* ==================== 12. 分段开关 ==================== */
-
-.md-seg-switch {
-  display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 2px;
-  padding: 3px;
-  background: var(--surface-3);
-  border-radius: var(--r-chip);
-}
-
-.md-seg-opt {
-  min-height: 40px; /* 触摸目标 */
-  padding: 7px 0;
-  color: var(--text-2);
-  background: none;
-  border: 0;
-  border-radius: calc(var(--r-chip) - 3px);
-  font-size: 12px;
-  cursor: pointer;
-  transition: background var(--dur), color var(--dur), box-shadow var(--dur), transform var(--dur);
-}
-
-/* 状态类契约：选中态；兼容 tabs.js 新实现可能切换的 aria-checked */
-.md-seg-opt.active,
-.md-seg-opt[aria-checked="true"] {
-  color: var(--text);
-  background: var(--surface);
-  box-shadow: var(--shadow-card);
-  font-weight: 600;
-}
-
-/* ==================== 13. 主题选择（设计语言） ==================== */
-
-.appearance-head {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  margin-bottom: 16px;
-}
-
-.appearance-icon {
-  display: flex;
-  width: 42px;
-  height: 42px;
-  flex: none;
-  align-items: center;
-  justify-content: center;
-  color: var(--accent);
-  background: var(--accent-soft);
-  border-radius: 14px;
-}
-
-.appearance-icon svg {
-  width: 23px;
-  height: 23px;
-}
-
-.appearance-head h2 {
-  margin: 0;
-  color: var(--text);
-  font-size: 20px;
-  font-weight: 700;
-}
-
-.appearance-head p {
-  margin: 3px 0 0;
-  color: var(--muted);
-  font-size: 12px;
-}
-
-.appearance-sub {
-  margin-top: 18px;
-}
-
-.appearance-haptic {
-  margin-top: 4px;
-}
-
-.theme-picker {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 10px;
-}
-
-.theme-chip {
-  position: relative;
-  display: flex;
-  flex-direction: column;
-  align-items: stretch;
-  gap: 10px;
-  padding: 10px;
-  text-align: left;
-  background: var(--surface-2);
-  border: 1px solid var(--border-subtle);
-  border-radius: var(--r-card);
-  cursor: pointer;
-  transition: border-color var(--dur), background var(--dur), transform var(--dur);
-}
-
-.theme-chip:last-child {
-  grid-column: 1 / -1;
-}
-
-/* 状态类契约：选中态由 aria-checked 驱动；兼容 JS 同步的 .active */
-.theme-chip[aria-checked="true"],
-.theme-chip.active {
-  background: var(--accent-soft);
-  border-color: var(--accent);
-}
-
-.theme-chip[aria-checked="true"]::after,
-.theme-chip.active::after {
-  content: "✓";
-  position: absolute;
-  top: 12px;
-  right: 12px;
-  display: flex;
-  width: 22px;
-  height: 22px;
-  align-items: center;
-  justify-content: center;
-  color: var(--accent-contrast);
-  background: var(--accent);
-  border-radius: 50%;
-  font-size: 13px;
-  font-weight: 700;
-  line-height: 1;
-}
-
-/* 色板预览：五个主题方向的小样 */
-.theme-swatch {
-  position: relative;
-  width: 100%;
-  height: 78px;
-  overflow: hidden;
-  border: 1px solid rgba(0, 0, 0, .08);
-  border-radius: 14px;
-}
-
-.sw-dot {
-  position: absolute;
-  bottom: 13px;
-  left: 13px;
-  width: 20px;
-  height: 20px;
-  border-radius: 50%;
-}
-
-.sw-bar {
-  position: absolute;
-  top: 13px;
-  right: 12px;
-  width: 44px;
-  height: 8px;
-  border-radius: 4px;
-}
-
-/* 五个配色类（色板小样的具体配色，由契约指定）
-   深色模式下浅色小样过亮，用 html[data-theme="dark"] 覆盖为对应深色观感 */
-.sw-md4   { background: linear-gradient(135deg, #5B5BD6, #B05CE6); }
-.sw-glass { background: linear-gradient(135deg, rgba(10, 132, 255, .9), rgba(34, 211, 238, .9)); }
-.sw-m3    { background: #EEF3F0; }
-.sw-miuix { background: linear-gradient(135deg, #FF6700, #FF9500); }
-.sw-soft  {
-  background: #E4E9F0;
-  box-shadow: inset 2px 2px 5px rgba(163, 177, 198, .6), inset -2px -2px 5px rgba(255, 255, 255, .9);
-}
-html[data-theme="dark"] .sw-md4   { background: linear-gradient(135deg, #6E6AE8, #C77BF0); }
-html[data-theme="dark"] .sw-glass { background: linear-gradient(135deg, rgba(64, 156, 255, .9), rgba(100, 210, 255, .9)); }
-html[data-theme="dark"] .sw-m3    { background: #1A1F1C; }
-html[data-theme="dark"] .sw-miuix { background: linear-gradient(135deg, #FF7A00, #FFA733); }
-html[data-theme="dark"] .sw-soft  {
-  background: #23262E;
-  box-shadow: inset 2px 2px 5px rgba(0, 0, 0, .5), inset -2px -2px 5px rgba(255, 255, 255, .10);
-}
-
-.sw-md4 .sw-dot   { background: #FFFFFF; }
-.sw-glass .sw-dot { background: #FFFFFF; }
-.sw-m3 .sw-dot    { background: #00696B; }
-.sw-miuix .sw-dot { background: #FFFFFF; }
-.sw-soft .sw-dot  { background: #6C5CE7; }
-
-.sw-md4 .sw-bar   { background: rgba(255, 255, 255, .85); }
-.sw-glass .sw-bar { background: rgba(255, 255, 255, .85); }
-.sw-m3 .sw-bar    { background: #4A6363; }
-.sw-miuix .sw-bar { background: rgba(255, 255, 255, .85); }
-.sw-soft .sw-bar  { background: #8A97AB; }
-
-.theme-chip-copy {
-  min-width: 0;
-}
-
-.theme-chip-copy strong {
-  display: block;
-  color: var(--text);
-  font-size: 13.5px;
-}
-
-.theme-chip-copy span {
-  display: block;
-  margin-top: 2px;
-  color: var(--muted);
-  font-size: 11px;
-}
-
-@media (max-width: 340px) {
-  .theme-picker {
-    grid-template-columns: 1fr;
-  }
-
-  .theme-chip:last-child {
-    grid-column: auto;
-  }
 }
 
 /* ==================== 14. 只读提示条 ==================== */
@@ -838,8 +624,6 @@ html[data-theme="dark"] .sw-soft  {
 .secondary-button:active:not(:disabled),
 .danger-button:active:not(:disabled),
 .text-button:active,
-.md-seg-opt:active,
-.theme-chip:active,
 .reload-button:active,
 .about-links a:active,
 .repo-link:active {

@@ -1,4 +1,4 @@
-// tabs.js —— 页面调度 + 状态轮询 + 主题持久化（PLF110 Display Overclock WebUI）
+// tabs.js —— 页面调度 + 状态轮询 + 外观持久化（PLF110 Display Overclock WebUI）
 //
 // 职责：
 //   1. 五页（apps / brightness / reload / status / about）切换：底栏 .dock-item 与 .tab-pane
@@ -8,7 +8,7 @@
 //   3. 通过 KernelSU 桥接（window.ksu.exec + 全局回调）调用模块根目录的
 //      action.sh --json，解析后填充状态页遥测、四层判定、判定横幅、
 //      设备区与关于页字段，并每 5s 轮询（仅状态页可见时）；
-//   4. 主题：data-theme-id（五套设计语言）与 data-theme（深浅色）切换，
+//   4. 外观：五套设计语言、深浅色、强调色、底栏样式和触感设置；
 //      持久化到 localStorage，读取失败时回退默认值。
 //
 // 对外导出：window.PlfTabs = { select, refreshStatus }（兼容旧调用方）。
@@ -27,8 +27,20 @@
   const THEME_ID_KEY = 'plf110-theme-id'; // 设计语言，默认 md4
   const THEME_KEY = 'plf110-theme';       // 深浅色，默认 auto
   const HAPTIC_KEY = 'plf110-haptic';     // 底栏触感反馈
+  const APPEARANCE_KEY = 'plf110-appearance'; // 强调色与底栏外观
   const DEFAULT_THEME_ID = 'md4';
   const DEFAULT_THEME_MODE = 'auto';
+  const DEFAULT_TABBAR_STYLE = 'floating';
+  const TABBAR_LABELS = { docked: '贴底', floating: '悬浮', glass: '液态玻璃', miuix: 'MiuiX OS4' };
+  const ACCENT_SWATCHES = [
+    { color: '', label: '主题默认' },
+    { color: '#0066ff', label: '海蓝' },
+    { color: '#00897b', label: '青绿' },
+    { color: '#43a047', label: '草绿' },
+    { color: '#8e24aa', label: '紫罗兰' },
+    { color: '#e53935', label: '珊瑚红' },
+    { color: '#fb8c00', label: '琥珀橙' },
+  ];
 
   // ============================================================
   // DOM 收集：页面与底栏
@@ -48,6 +60,7 @@
   let controller = null;
   // 状态页轮询句柄；0 表示未在轮询
   let pollTimer = 0;
+  let closeAppearanceMenu = () => {};
 
   // ============================================================
   // 工具函数
@@ -285,16 +298,18 @@
       const layerValues = data.layers || {};
       const allOk = ['xml_ceiling', 'settings', 'kernel', 'framework']
         .every(name => layerValues[name] === 'ok');
-      const early = data.profile === 'early200';
+      const early = data.profile === 'early';
       const enumerated = layerValues.kernel === 'ok' && layerValues.framework === 'ok';
       if (early) {
         const render = data.render || {};
         const hz = v => Number(v) > 0 ? String(Math.round(Number(v) * 100) / 100) : '—';
         const ready = ['default', 'peak', 'vote'].every(key => hz(render[key]) === '144');
-        setVerdictTone(enumerated && ready ? 'ok' : 'bad');
+        setVerdictTone(enumerated ? 'ok' : 'bad');
         setText('verdict-text', enumerated ? `当前 ${hz(render.active_hz)} Hz · 默认上限 ${hz(render.vote)} FPS` : '未检测到内屏 144 Hz');
-        setText('verdict-sub', '内屏档位：' + (data.internal_rates ? data.internal_rates.split(/\s+/).map(hz).join(' / ') : '未读到') + ' · ' + data.verdict);
-      } else if (allOk && data.profile === 'legacy') {
+        const appPolicy = data.readonly === '0' ? '应用刷新率配置可编辑，保存后重启生效' : '应用刷新率配置当前只读';
+        const defaultHint = ready ? '' : '；默认渲染上限尚未确认 144';
+        setText('verdict-sub', '内屏档位：' + (data.internal_rates ? data.internal_rates.split(/\s+/).map(hz).join(' / ') : '未读到') + ` · ${appPolicy} · ${data.verdict}${defaultHint}`);
+      } else if (allOk) {
         setVerdictTone('ok');
         setText('verdict-text', '四层全部就绪');
         setText('verdict-sub', data.verdict);
@@ -370,6 +385,7 @@
   /** 切换到指定页面：同步底栏与面板激活态，按页触发刷新钩子 */
   function select(name) {
     if (!panes[name]) return;
+    closeAppearanceMenu();
     const leaving = current;
     current = name;
 
@@ -440,42 +456,92 @@
   // 主题：设计语言（data-theme-id）与深浅色（data-theme）
   // ============================================================
 
-  const themeChips = [...document.querySelectorAll('#theme-picker .theme-chip')];
-  const themeOptions = [...document.querySelectorAll('#theme-switch .md-seg-opt')];
+  const root = document.documentElement;
+  const themeChips = [...document.querySelectorAll('#theme-picker [data-theme-id]')];
+  const themeOptions = [...document.querySelectorAll('#theme-switch [data-theme-mode]')];
+  const systemDark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)');
+  const swatches = document.getElementById('swatches');
+  const wallpaperInput = document.getElementById('wallpaperInput');
+  const wallpaperPick = document.getElementById('wallpaperPick');
+  const accentStatus = document.getElementById('accentStatus');
+  const tabbarValue = document.getElementById('tabbarValue');
+  const tabbarMenu = document.getElementById('tabbarMenu');
+  const tabbarItems = tabbarMenu ? [...tabbarMenu.querySelectorAll('[data-tabbar]')] : [];
+  const isTabbar = value => Object.prototype.hasOwnProperty.call(TABBAR_LABELS, value);
+  const isColor = value => typeof value === 'string' && /^#[0-9a-f]{6}$/.test(value);
+  let themeMode = DEFAULT_THEME_MODE;
+  let saved = {};
+  try { saved = JSON.parse(storageGet(APPEARANCE_KEY, '{}')) || {}; } catch (_) {}
+  const appearance = {
+    accent: isColor(saved.accent) ? saved.accent : '',
+    tabbar: isTabbar(saved.tabbar) ? saved.tabbar : DEFAULT_TABBAR_STYLE,
+  };
+  const saveAppearance = () => storageSet(APPEARANCE_KEY, JSON.stringify(appearance));
+
+  function applyAccent() {
+    const preset = ACCENT_SWATCHES.find(swatch => swatch.color === appearance.accent);
+    setText('wallpaperTag', preset ? preset.label : `图片 · ${appearance.accent}`);
+    if (swatches) swatches.querySelectorAll('button').forEach(button => {
+      const active = button.dataset.color === appearance.accent;
+      button.classList.toggle('active', active);
+      button.setAttribute('aria-pressed', String(active));
+    });
+    if (!appearance.accent) {
+      delete root.dataset.customAccent;
+      for (const property of ['--user-accent', '--accent', '--accent-2', '--accent-contrast', '--accent-soft', '--nav-text-active', '--nav-pill-bg', '--nav-halo', '--wall-a']) {
+        root.style.removeProperty(property);
+      }
+      return;
+    }
+    const rgb = appearance.accent.slice(1).match(/.{2}/g).map(part => parseInt(part, 16));
+    const blend = (target, amount) => '#' + rgb.map((value, index) => Math.round(value * amount + parseInt(target.slice(1 + index * 2, 3 + index * 2), 16) * (1 - amount)).toString(16).padStart(2, '0')).join('');
+    const dark = root.dataset.theme === 'dark';
+    const accent = dark ? blend('#ffffff', 0.32) : blend('#101020', 0.30);
+    const accent2 = dark ? blend('#edeaff', 0.25) : blend('#111630', 0.30);
+    const soft = dark ? blend('#272733', 0.16) : blend('#ffffff', 0.15);
+    const halo = rgb.map(value => Math.round(value * 0.5).toString(16).padStart(2, '0')).join('');
+    root.style.setProperty('--user-accent', appearance.accent);
+    root.style.setProperty('--accent', accent);
+    root.style.setProperty('--accent-2', accent2);
+    root.style.setProperty('--accent-contrast', dark ? '#161622' : '#ffffff');
+    root.style.setProperty('--accent-soft', soft);
+    root.style.setProperty('--nav-text-active', accent);
+    root.style.setProperty('--nav-pill-bg', soft);
+    root.style.setProperty('--nav-halo', `#${halo}80`);
+    root.style.setProperty('--wall-a', appearance.accent);
+    root.dataset.customAccent = '';
+  }
 
   /** 应用设计语言主题 id */
   function applyThemeId(id) {
-    const root = document.documentElement;
-    if (id) {
-      root.setAttribute('data-theme-id', id);
-    } else {
-      root.removeAttribute('data-theme-id');
-    }
+    const selected = themeChips.find(chip => chip.dataset.themeId === id);
+    root.dataset.themeId = selected ? id : DEFAULT_THEME_ID;
+    setText('styleTag', (selected || themeChips[0])?.querySelector('.tile-title span')?.textContent);
     themeChips.forEach(chip => {
-      const active = chip.dataset.themeId === id;
+      const active = chip.dataset.themeId === root.dataset.themeId;
       chip.classList.toggle('active', active);
-      chip.setAttribute('aria-checked', active ? 'true' : 'false');
+      chip.setAttribute('aria-pressed', String(active));
     });
   }
 
-  /** 应用深浅色模式：light/dark 设 data-theme，auto 移除跟随系统 */
+  /** 保留 auto 设置值，data-theme 写入当前实际深浅供所有视觉组件共用。 */
   function applyThemeMode(mode) {
-    const root = document.documentElement;
-    if (mode === 'light' || mode === 'dark') {
-      root.setAttribute('data-theme', mode);
-    } else {
-      root.removeAttribute('data-theme');
-    }
+    themeMode = mode === 'light' || mode === 'dark' ? mode : DEFAULT_THEME_MODE;
+    root.dataset.theme = themeMode === 'auto' ? (systemDark?.matches ? 'dark' : 'light') : themeMode;
+    applyAccent();
     themeOptions.forEach(option => {
-      const active = option.dataset.themeMode === mode;
-      option.classList.toggle('active', active);
-      option.setAttribute('aria-checked', active ? 'true' : 'false');
+      const active = option.dataset.themeMode === themeMode;
+      option.classList.toggle('on', active);
+      option.setAttribute('aria-pressed', String(active));
     });
   }
 
   // 初始化立即应用（脚本位于 body 末尾 defer，可接受一帧闪烁）
   applyThemeId(storageGet(THEME_ID_KEY, DEFAULT_THEME_ID));
   applyThemeMode(storageGet(THEME_KEY, DEFAULT_THEME_MODE));
+  const onSystemTheme = () => { if (themeMode === 'auto') applyThemeMode(themeMode); };
+  if (systemDark?.addEventListener) systemDark.addEventListener('change', onSystemTheme);
+  else if (systemDark?.addListener) systemDark.addListener(onSystemTheme);
 
   themeChips.forEach(chip => {
     chip.addEventListener('click', () => {
@@ -494,6 +560,166 @@
     });
   });
 
+  function reportAccent(message, tone = '') {
+    if (!accentStatus) return;
+    accentStatus.dataset.tone = tone;
+    accentStatus.hidden = !message;
+    accentStatus.textContent = message;
+  }
+
+  if (swatches) ACCENT_SWATCHES.forEach(({ color, label }) => {
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.className = 'swatch';
+    button.dataset.color = color;
+    if (color) button.style.background = color;
+    button.setAttribute('aria-label', label);
+    button.title = label;
+    button.addEventListener('click', () => {
+      appearance.accent = color;
+      applyAccent();
+      saveAppearance();
+      reportAccent('');
+    });
+    swatches.appendChild(button);
+  });
+  applyAccent();
+
+  // 只处理用户选择的文件，不读系统壁纸、不走 root 桥接，也不保存图片。
+  let samplingImage = false;
+  if (wallpaperInput && wallpaperPick) {
+    wallpaperPick.addEventListener('click', () => { if (!samplingImage) wallpaperInput.click(); });
+    wallpaperInput.addEventListener('change', async () => {
+      const file = wallpaperInput.files[0];
+      wallpaperInput.value = '';
+      if (!file || samplingImage) return;
+      if (file.size > 20 * 1024 * 1024 || !/^image\/(png|jpeg|webp)$/.test(file.type)) {
+        reportAccent('请选择 20 MB 以内的 PNG、JPEG 或 WebP 图片。', 'error');
+        return;
+      }
+      samplingImage = true;
+      const accentBefore = appearance.accent;
+      wallpaperPick.setAttribute('aria-busy', 'true');
+      reportAccent('正在从图片取色…');
+      let url;
+      try {
+        url = URL.createObjectURL(file);
+        const image = new Image();
+        image.src = url;
+        await image.decode();
+        if (image.naturalWidth * image.naturalHeight > 32000000) throw new Error('image too large');
+        const canvas = document.createElement('canvas');
+        canvas.width = canvas.height = 32;
+        const context = canvas.getContext('2d');
+        context.drawImage(image, 0, 0, 32, 32);
+        const pixels = context.getImageData(0, 0, 32, 32).data;
+        const channels = [0, 0, 0];
+        let weight = 0;
+        for (let i = 0; i < pixels.length; i += 4) {
+          const alpha = pixels[i + 3] / 255;
+          const chroma = Math.max(pixels[i], pixels[i + 1], pixels[i + 2]) - Math.min(pixels[i], pixels[i + 1], pixels[i + 2]);
+          const w = alpha * (1 + chroma / 32);
+          channels.forEach((_, channel) => { channels[channel] += pixels[i + channel] * w; });
+          weight += w;
+        }
+        if (!weight) throw new Error('empty image');
+        if (appearance.accent !== accentBefore) {
+          reportAccent('颜色已发生变化，本次取色已取消。');
+          return;
+        }
+        appearance.accent = '#' + channels.map(sum => Math.round(sum / weight).toString(16).padStart(2, '0')).join('');
+        applyAccent();
+        saveAppearance();
+        reportAccent('已应用从图片提取的颜色。', 'success');
+      } catch (_) {
+        reportAccent('无法从这张图片取色，当前颜色未更改。', 'error');
+      } finally {
+        if (url) URL.revokeObjectURL(url);
+        samplingImage = false;
+        wallpaperPick.removeAttribute('aria-busy');
+      }
+    });
+  }
+
+  function applyTabbar() {
+    root.dataset.tabbarStyle = appearance.tabbar;
+    setText('tabbarValue', TABBAR_LABELS[appearance.tabbar]);
+    tabbarItems.forEach(item => {
+      const active = item.dataset.tabbar === appearance.tabbar;
+      item.classList.toggle('selected', active);
+      item.setAttribute('aria-checked', String(active));
+    });
+    if (controller) controller.setActive(current);
+  }
+  applyTabbar();
+
+  if (tabbarValue && tabbarMenu && tabbarItems.length) {
+    // 玻璃卡片的 backdrop-filter 会改变 fixed 后代的定位基准。
+    document.body.appendChild(tabbarMenu);
+    let menuOpenedAt = 0;
+    function closeMenu(restoreFocus = false) {
+      if (tabbarMenu.hidden) return;
+      tabbarMenu.hidden = true;
+      tabbarValue.setAttribute('aria-expanded', 'false');
+      if (restoreFocus) tabbarValue.focus();
+    }
+    closeAppearanceMenu = closeMenu;
+    function openMenu() {
+      const trigger = tabbarValue.getBoundingClientRect();
+      const limit = Math.min(window.innerHeight, navbar.getBoundingClientRect().top);
+      const above = trigger.top - 16;
+      const below = limit - trigger.bottom - 16;
+      tabbarMenu.hidden = false;
+      menuOpenedAt = Date.now();
+      tabbarValue.setAttribute('aria-expanded', 'true');
+      const up = below < tabbarMenu.offsetHeight && above > below;
+      tabbarMenu.style.maxHeight = `${Math.max(44, up ? above : below)}px`;
+      tabbarMenu.style.top = `${Math.max(8, up ? trigger.top - tabbarMenu.offsetHeight - 8 : trigger.bottom + 8)}px`;
+      tabbarMenu.style.left = `${Math.max(8, Math.min(trigger.right - tabbarMenu.offsetWidth, window.innerWidth - tabbarMenu.offsetWidth - 8))}px`;
+      (tabbarItems.find(item => item.dataset.tabbar === appearance.tabbar) || tabbarItems[0]).focus({ preventScroll: true });
+    }
+    tabbarValue.addEventListener('click', () => { if (tabbarMenu.hidden) openMenu(); else closeMenu(); });
+    tabbarValue.addEventListener('keydown', event => {
+      if (event.key !== 'ArrowDown' && event.key !== 'ArrowUp') return;
+      event.preventDefault();
+      openMenu();
+    });
+    tabbarItems.forEach(item => {
+      item.tabIndex = -1;
+      item.addEventListener('click', () => {
+        appearance.tabbar = item.dataset.tabbar;
+        applyTabbar();
+        saveAppearance();
+        closeMenu(true);
+      });
+    });
+    tabbarMenu.addEventListener('keydown', event => {
+      const index = tabbarItems.indexOf(document.activeElement);
+      const count = tabbarItems.length;
+      if (event.key === 'Escape' || event.key === 'Tab') {
+        closeMenu(true);
+        if (event.key === 'Escape') event.preventDefault();
+        return;
+      }
+      let next;
+      switch (event.key) {
+        case 'ArrowDown': next = (index + 1) % count; break;
+        case 'ArrowUp': next = (index + count - 1) % count; break;
+        case 'Home': next = 0; break;
+        case 'End': next = count - 1; break;
+        default: return;
+      }
+      event.preventDefault();
+      tabbarItems[next].focus();
+    });
+    document.addEventListener('click', event => {
+      if (!tabbarValue.contains(event.target) && !tabbarMenu.contains(event.target)) closeMenu();
+    });
+    // 聚焦按钮可能触发一帧滚动；避免菜单刚展开就被这次滚动关闭。
+    window.addEventListener('scroll', () => { if (Date.now() - menuOpenedAt > 150) closeMenu(); });
+    window.addEventListener('resize', () => closeMenu());
+  }
+
   // 底栏长按/擦选触感开关：只影响 scrub-dock 的两处振动，不承诺全局触感。
   const hapticRow = document.getElementById('haptic-row');
   const hapticToggle = document.getElementById('haptic-toggle');
@@ -509,8 +735,11 @@
     storageSet(HAPTIC_KEY, hapticEnabled ? '1' : '0');
   };
   if (hapticToggle) {
-    if (hapticRow && (typeof navigator === 'undefined' || typeof navigator.vibrate !== 'function')) {
-      hapticRow.hidden = true;
+    if (typeof navigator === 'undefined' || typeof navigator.vibrate !== 'function') {
+      hapticToggle.disabled = true;
+      hapticToggle.setAttribute('aria-checked', 'false');
+      const hint = hapticRow?.querySelector('.switch-copy span');
+      if (hint) hint.textContent = '当前管理器不支持振动。';
     } else {
       hapticToggle.addEventListener('click', () => applyHaptic(!hapticEnabled));
       applyHaptic(hapticEnabled);

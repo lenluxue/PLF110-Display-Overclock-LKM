@@ -376,7 +376,7 @@
     document.documentElement.dataset.readonly = state.readonly ? '1' : '0';
     if (elements.readonlyBanner) elements.readonlyBanner.hidden = !state.readonly;
     elements.appList.classList.toggle('is-readonly', state.readonly);
-    // ColorOS 17 只读：禁用保存按钮，杜绝「保存显示成功但配置实际无效」的误导。
+    // Honor the API capability; unsupported/diagnostic states remain read-only.
     // (rate 选项的禁用由 openSheet 完成；取消按钮保持可用以免用户被困在 sheet 里。)
     if (elements.saveButton) elements.saveButton.disabled = state.readonly;
     const canReload = state.hotReloadKo && state.koReloadReady;
@@ -541,10 +541,9 @@
   }
 
   async function saveRate() {
-    // 只读模式（ColorOS 17）直接拒绝：系统接管应用刷新率策略，
-    // 保存只会造成「显示成功、实际无效」的误导。
+    // Respect the API capability flag; editable overrides take effect after reboot.
     if (state.readonly) {
-      showToastMessage('ColorOS 17 只读模式：应用刷新率策略由系统管理');
+      showToastMessage('当前系统策略为只读，未保存');
       return;
     }
     if (!state.activeApp || !state.selectedRate) return;
@@ -556,8 +555,8 @@
       await runApi('set', app.packageName, savedRate);
       closeSheet();
       await reload();
-      // ColorOS reads the override list at boot. Restarting HWC can cascade to
-      // SurfaceFlinger/Zygote, so require a full phone reboot instead.
+      // The framework reads the override list at boot. Never restart HWC here;
+      // a full phone reboot is required to load the saved override list.
       elements.reloadHint.hidden = false;
       showToastMessage(`${app.label} · ${rateLabel(savedRate)} 已保存`);
     } catch (error) {
@@ -675,8 +674,7 @@
   }
   bindEvents();
 
-  // Probe the device first: ColorOS 17 is read-only, and the list must not offer
-  // a switch that silently does nothing.
+  // Probe the device first so app-rate controls reflect the live API capability.
   // 防护：WebView 初始化早期 ksu 桥接可能尚未注入（addJavascriptInterface
   // 在页面加载后异步注册）。首次失败在退避后重试，最多 INIT_RETRIES 次；
   // 全部失败才进入错误态，避免应用页整体空白且永不恢复。
@@ -692,7 +690,7 @@
           if (at > 0) fields[line.slice(0, at).trim()] = line.slice(at + 1).trim();
         }
         state.coloros = fields.coloros || '';
-        state.readonly = fields.profile !== 'legacy' || fields.readonly !== '0';
+        state.readonly = fields.readonly !== '0';
         state.hotReloadKo = fields.hot_reload_ko === '1';
         state.koReloadReady = fields.ko_reload_ready === '1';
         state.koReloadFailed = fields.ko_reload_failed === '1';

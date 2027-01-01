@@ -15,18 +15,18 @@ No WebUI confirmation is required. Keep KernelSU safe mode available to disable 
 
 ## Current release
 
-**Local hot-reload test build 292**: Identified as `1.12.2-144-292-hotreload-test`. Keeps the custom module description and `updateJson`. This change is not published; the official download links above do not contain it.
+**Pre-release 298**: Identified as `1.12.1-144-Stable-298`, asset `PLF110-144-v1.12.1-test-298.zip`. The stable update channel remains at 289; download this pre-release manually.
 
-All supported kernels (`6.1.172/157/134/118/115`) attempt module injection before HWC/SurfaceFlinger starts. A failed or late attempt is not retried after boot, and HWC is never restarted. Panel, connector, boot timing and mode checks still gate activation. Older kernels start their legacy application-policy, Zygisk and brightness workers only after the early injection is verified; 6.1.172 retains its read-only ColorOS 17 policy and exact stock XML bind guard. Unknown kernels remain unsupported. The older-kernel KO ABI has not been validated for this earlier timing and may be rejected; keep KernelSU safe mode available.
+All supported kernels (`6.1.172/157/134`) use one `early` profile and make a single injection attempt before HWC/SurfaceFlinger starts. After verified 144-mode injection, every supported kernel attempts to bind the packaged display XML without an OEM-file hash gate. This XML also carries a brightness map and can replace the ROM's full runtime display configuration, so ROM-specific compatibility is not guaranteed. WebUI app-rate overrides are editable on ColorOS 17 too, but may require a full reboot to take effect. Kernels 6.1.157/134 retain older policy, Zygisk, brightness and hot-reload compatibility separately. Kernels 6.1.118/115 are no longer supported. Keep KernelSU safe mode available.
 
-Build 292 adds a WebUI temporary-root KO hot reload for legacy kernels and moves it to the middle "Reload" page of the five-item dock: upload a test KO, confirm the DSI link is back at stock 120 Hz, then unload/load and re-enumerate. Failure attempts to restore the old KO. The appearance page now uses five large theme cards and a dock haptic toggle. It does not restart HWC/SurfaceFlinger and does not fix the 6.1.115 144-link hook issue.
+Build 298 keeps the single early injection route, drops 6.1.118/115, attempts the packaged 144 Hz display XML on every supported kernel, and allows WebUI app-rate edits on ColorOS 17. Kernels retaining older policy compatibility keep the WebUI temporary-root KO hot reload. It does not restart HWC/SurfaceFlinger.
 
 See [Stable-285 WebUI](docs/Stable-285-WebUI.md) for the design notes and layout.
 
 ## Compatibility and risks
 
 PLF110 / MT6989 baseline. Previous official-release testing does not validate this local test build.
-Accepted kernels are 6.1.172, 6.1.157, 6.1.134, 6.1.118 and 6.1.115; matching version numbers does not prove ABI compatibility or successful pre-HWC activation. The older kernels still need reboot-time device verification.
+Accepted kernels are 6.1.172, 6.1.157 and 6.1.134. Kernels 6.1.118 and 6.1.115 are no longer supported; matching version numbers does not prove ABI compatibility or successful pre-HWC activation. Older kernels still need reboot-time device verification.
 
 Overclocking may cause flicker, corruption, black screens or boot failures. Keep a way to disable the module.
 The brightness gain is a device-specific visual calibration, not a guarantee across all brightness, HDR and fingerprint states.

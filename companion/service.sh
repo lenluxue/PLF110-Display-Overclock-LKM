@@ -40,8 +40,10 @@ exec >>"$LOG" 2>&1
 echo "[$(date '+%F %T')] service start (async)"
 . "$MODDIR/display-compat.sh" || exit 1
 PROFILE=$(plf_profile)
+LEGACY_POLICY=0
+plf_has_legacy_policy && LEGACY_POLICY=1
 [ ! -e "$MODDIR/disable" ] && [ ! -e "$MODDIR/remove" ] || exit 0
-case "$PROFILE" in legacy|early200) ;; *) echo 'unsupported PLF110 kernel; stopped'; exit 0 ;; esac
+case "$PROFILE" in early) ;; *) echo 'unsupported PLF110 kernel; stopped'; exit 0 ;; esac
 
 snapshot_runtime() {
     label=$1
@@ -109,9 +111,9 @@ raise_global_refresh_ceiling() {
     backup_refresh_settings
     peak_rc=0
     user_rc=0
-    settings put system peak_refresh_rate 144.0 >/dev/null 2>&1 || peak_rc=$?
-    settings put secure user_refresh_rate 144 >/dev/null 2>&1 || user_rc=$?
-    echo "[$(date '+%F %T')] global refresh ceiling peak_rc=$peak_rc user_rc=$user_rc peak=$(settings get system peak_refresh_rate 2>/dev/null) user=$(settings get secure user_refresh_rate 2>/dev/null)"
+    plf_setting_put system peak_refresh_rate 144.0 >/dev/null 2>&1 || peak_rc=$?
+    plf_setting_put secure user_refresh_rate 144 >/dev/null 2>&1 || user_rc=$?
+    echo "[$(date '+%F %T')] global refresh ceiling peak_rc=$peak_rc user_rc=$user_rc peak=$(plf_setting_get system peak_refresh_rate 2>/dev/null) user=$(plf_setting_get secure user_refresh_rate 2>/dev/null)"
 }
 
 # Record the original values before writing, so uninstall can restore them;
@@ -120,8 +122,8 @@ backup_refresh_settings() {
     [ -f "$SETTINGS_STATE" ] && return 0
     mkdir -p "$STATE_DIR" 2>/dev/null
     chmod 0700 "$STATE_DIR" 2>/dev/null
-    saved_peak=$(settings get system peak_refresh_rate 2>/dev/null)
-    saved_user=$(settings get secure user_refresh_rate 2>/dev/null)
+    saved_peak=$(plf_setting_get system peak_refresh_rate 2>/dev/null)
+    saved_user=$(plf_setting_get secure user_refresh_rate 2>/dev/null)
     case "$saved_peak" in ''|null) saved_peak=- ;; esac
     case "$saved_user" in ''|null) saved_user=- ;; esac
     printf 'peak=%s\nuser=%s\n' "$saved_peak" "$saved_user" > "$SETTINGS_STATE" 2>/dev/null
@@ -133,8 +135,8 @@ maintain_global_refresh_ceiling() {
     for delay in 15 30 60 120; do
         sleep "$delay"
         [ "$(getprop sys.boot_completed)" = 1 ] || continue
-        current_peak=$(settings get system peak_refresh_rate 2>/dev/null)
-        current_user=$(settings get secure user_refresh_rate 2>/dev/null)
+        current_peak=$(plf_setting_get system peak_refresh_rate 2>/dev/null)
+        current_user=$(plf_setting_get secure user_refresh_rate 2>/dev/null)
         case "$current_peak:$current_user" in
             144.0:144|144:144)
                 echo "[$(date '+%F %T')] global refresh ceiling still active peak=$current_peak user=$current_user"
@@ -325,18 +327,15 @@ post_boot_display_check() {
     plf_read_display
     rates=$internal_rates
     echo "[$(date '+%F %T')] internal mode records: $(printf '%s' "$rates" | tr '\n' ',')"
-    if [ "$PROFILE" = early200 ]; then
-        echo "early200: framework default=$render_default peak=$render_peak default_vote=$render_vote active_hz=$active_hz"
-        echo "early200: kernel=$(cat "$PLF_PARAMS/status" 2>/dev/null)"
-        if plf_has_144 "$rates"; then echo 'early200: internal 144 enumerated'
-        else echo 'early200: internal 144 not found; no restart'; fi
-        return 0
-    fi
     if ! plf_kernel_injection_ready; then
         status=$(cat "$PLF_PARAMS/status" 2>/dev/null)
-        echo "[$(date '+%F %T')] legacy policy workers skipped: pre-HWC module injection not verified status=${status:-unavailable}"
+        echo "[$(date '+%F %T')] policy workers skipped: pre-HWC module injection not verified status=${status:-unavailable}"
         return 0
     fi
+    echo "early: framework default=$render_default peak=$render_peak default_vote=$render_vote active_hz=$active_hz"
+    echo "early: kernel=$(cat "$PLF_PARAMS/status" 2>/dev/null)"
+    if ! plf_has_144 "$rates"; then echo 'early: internal 144 not found; no restart'; fi
+    [ "$LEGACY_POLICY" = 1 ] || return 0
     maintain_app_request_respect &
     accept_policy_after_boot
     raise_global_refresh_ceiling
@@ -345,12 +344,7 @@ post_boot_display_check() {
     start_brightness_compensation
 }
 
-if [ "$PROFILE" = early200 ]; then
-    post_boot_display_check &
-    echo 'early200: diagnostics only; no late injection, HWC restart or policy workers'
-    exit 0
-fi
-start_capture_cleanup
+if [ "$LEGACY_POLICY" = 1 ]; then start_capture_cleanup; fi
 post_boot_display_check &
-echo 'legacy: early injection attempted; existing policy workers start only after ready-state verification; no late injection or HWC restart'
+echo 'early: one pre-HWC injection attempt; no late injection or HWC restart'
 exit 0

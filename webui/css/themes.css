@@ -137,11 +137,6 @@ html .filter-tabs::before {
 html .verdict-banner {
   background: var(--surface-grad-2);
 }
-html .md-seg-opt.active,
-html .md-seg-opt[aria-checked="true"] {
-  background: var(--surface-grad);
-}
-
 /* ============================================================================
    深浅锁定 · 表单控件观感
    JS 加载后 html 必带 data-theme="light|dark"；锁定规则同时修正
@@ -391,7 +386,7 @@ html[data-theme-id="glass"][data-theme="dark"] {
   --wall-bg: radial-gradient(920px 580px at 100% -10%, rgba(64, 156, 255, .5), transparent 62%), radial-gradient(820px 640px at -12% 108%, rgba(140, 92, 255, .44), transparent 60%), radial-gradient(640px 500px at 70% 44%, rgba(52, 170, 255, .28), transparent 64%), linear-gradient(148deg, #05070f 0%, #130a21 50%, #03131c 100%);
   --text: #E8F0FA;
   --text-2: #A8B7CD;
-  --muted: #6E82A0;
+  --muted: #8FA3BF;
 
   --accent: #409CFF;
   --accent-2: #64D2FF;
@@ -448,7 +443,7 @@ html[data-theme-id="glass"][data-theme="dark"] {
     --wall-bg: radial-gradient(920px 580px at 100% -10%, rgba(64, 156, 255, .5), transparent 62%), radial-gradient(820px 640px at -12% 108%, rgba(140, 92, 255, .44), transparent 60%), radial-gradient(640px 500px at 70% 44%, rgba(52, 170, 255, .28), transparent 64%), linear-gradient(148deg, #05070f 0%, #130a21 50%, #03131c 100%);
     --text: #E8F0FA;
     --text-2: #A8B7CD;
-    --muted: #6E82A0;
+    --muted: #8FA3BF;
 
     --accent: #409CFF;
     --accent-2: #64D2FF;

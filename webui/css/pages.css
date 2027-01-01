@@ -1,0 +1,252 @@
+/* SPDX-License-Identifier: GPL-2.0-only */
+/* Page-wide visual language inspired by the dsh-tools WebUI.
+   Only restyles PLF110's existing components; page/API contracts stay intact. */
+
+.list-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 16px;
+  margin: 0 0 14px;
+  background: var(--surface);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--r-card);
+  box-shadow: var(--shadow-card);
+  backdrop-filter: var(--glass-blur);
+  -webkit-backdrop-filter: var(--glass-blur);
+}
+
+.list-heading > div {
+  min-width: 0;
+}
+
+.list-heading h2 {
+  margin: 0;
+  color: var(--text);
+  font-size: 18px;
+  font-weight: 700;
+  line-height: 1.25;
+}
+
+.list-heading p {
+  margin-top: 4px;
+  color: var(--muted);
+  font-size: 12.5px;
+  line-height: 1.45;
+}
+
+.list-heading .card-icon {
+  width: 40px;
+  height: 40px;
+  border-radius: 14px;
+}
+
+.list-heading .repo-link {
+  flex: none;
+}
+
+.status-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex: none;
+  max-width: 55%;
+  padding: 5px 11px 5px 9px;
+  overflow: hidden;
+  color: var(--muted);
+  background: var(--surface-2);
+  border: 1px solid var(--border-subtle);
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.status-pill .status-light {
+  width: 8px;
+  height: 8px;
+  flex: none;
+}
+
+.status-pill .status-light.is-ready {
+  background: var(--ok);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--ok) 18%, transparent);
+}
+
+.status-pill .status-light.is-error {
+  background: var(--bad);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--bad) 16%, transparent);
+}
+
+.status-pill:has(.status-light.is-ready) {
+  color: var(--ok);
+  border-color: color-mix(in srgb, var(--ok) 28%, var(--border-subtle));
+  background: color-mix(in srgb, var(--ok) 10%, var(--surface));
+}
+
+.status-pill:has(.status-light.is-error) {
+  color: var(--bad);
+  border-color: color-mix(in srgb, var(--bad) 28%, var(--border-subtle));
+  background: color-mix(in srgb, var(--bad) 10%, var(--surface));
+}
+
+.list-heading + .stat-card,
+.stat-card + .stat-card {
+  margin-top: 0;
+}
+
+.page-card .controls {
+  margin-top: 14px;
+  margin-bottom: 0;
+}
+
+.page-card .reload-hint {
+  margin: 14px 0 0;
+}
+
+.page-card .br-note {
+  margin-top: 10px;
+}
+
+.page-card > .br-note:first-of-type {
+  margin-top: 14px;
+}
+
+.stat-card {
+  transition: background var(--dur), border-color var(--dur), box-shadow var(--dur);
+}
+
+.about-sec {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 14px;
+  color: var(--text);
+  font-size: 15px;
+  font-weight: 700;
+  letter-spacing: 0;
+}
+
+.about-sec::before {
+  width: 6px;
+  height: 6px;
+  flex: none;
+  border-radius: 50%;
+  background: var(--accent);
+  box-shadow: 0 0 0 4px var(--accent-soft);
+  content: "";
+}
+
+.card-head + .switch-row {
+  padding-top: 4px;
+  border-top: 0;
+}
+
+.tele-cell {
+  border-radius: 16px;
+}
+
+.tele-val {
+  font-weight: 700;
+}
+
+.readonly-banner,
+.reload-hint {
+  border-radius: 18px;
+}
+
+.worker-badge {
+  border: 1px solid color-mix(in srgb, currentColor 18%, transparent);
+}
+
+/* Per-theme icon, logo and button geometry, matching the reference styles. */
+html[data-theme-id="md4"] .card-icon {
+  border: 1px solid var(--border-subtle);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .38);
+}
+
+html[data-theme-id="glass"] .card-icon {
+  color: var(--accent);
+  background: rgba(255, 255, 255, .38);
+  border: 1px solid rgba(255, 255, 255, .55);
+  border-radius: 999px;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .60);
+}
+
+html[data-theme-id="glass"][data-theme="dark"] .card-icon {
+  background: rgba(255, 255, 255, .09);
+  border-color: rgba(255, 255, 255, .16);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .10);
+}
+
+html[data-theme-id="m3"] .card-icon {
+  width: 38px;
+  height: 38px;
+  border-radius: 12px;
+  border: 1px solid var(--border-subtle);
+  box-shadow: none;
+}
+
+html[data-theme-id="miuix"] .card-icon {
+  color: var(--accent-contrast);
+  background: var(--accent);
+  border: 1px solid transparent;
+  border-radius: 999px;
+  box-shadow: 0 4px 10px var(--nav-halo);
+}
+
+html[data-theme-id="soft"] .card-icon {
+  width: 42px;
+  height: 42px;
+  color: var(--accent);
+  background: linear-gradient(145deg, #f3f6fb, #dfe5ee);
+  border: 1px solid rgba(255, 255, 255, .65);
+  border-radius: 16px;
+  box-shadow: 4px 4px 9px rgba(151, 166, 188, .30), -4px -4px 9px rgba(255, 255, 255, .85), inset 0 1px 0 rgba(255, 255, 255, .75);
+}
+
+html[data-theme-id="soft"][data-theme="dark"] .card-icon {
+  background: linear-gradient(145deg, #29303a, #181c22);
+  border-color: rgba(255, 255, 255, .05);
+  box-shadow: 4px 4px 9px rgba(0, 0, 0, .45), -4px -4px 9px rgba(58, 68, 82, .24), inset 0 1px 0 rgba(255, 255, 255, .07);
+}
+
+html[data-theme-id="glass"] .brand-mark {
+  border-radius: 999px;
+}
+
+html[data-theme-id="m3"] .brand-mark {
+  border-radius: 16px;
+}
+
+html[data-theme-id="miuix"] .brand-mark {
+  border-radius: 999px;
+}
+
+html[data-theme-id="soft"] .brand-mark {
+  border-radius: 18px;
+}
+
+html[data-theme-id="m3"] .primary-button,
+html[data-theme-id="m3"] .secondary-button,
+html[data-theme-id="miuix"] .primary-button,
+html[data-theme-id="miuix"] .secondary-button {
+  border-radius: 999px;
+}
+
+.curve-head .about-sec {
+  margin-bottom: 4px;
+}
+
+.br-save-actions .primary-button,
+.br-save-actions .secondary-button {
+  border-radius: 999px;
+}
+
+@media (max-width: 380px) {
+  .list-heading {
+    padding: 14px;
+  }
+}

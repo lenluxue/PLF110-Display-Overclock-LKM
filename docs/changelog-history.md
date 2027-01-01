@@ -2,6 +2,13 @@
 
 > lenluxue
 
+## [1.12.1-Stable-298] - 2027-01-01 (Pre-release)
+
+- All supported kernels use the single pre-HWC `early` injection route; 6.1.118/115 are no longer supported.
+- Renamed the display configuration source to `plf110-display-144.xml`. After the 144 Hz kernel mode is verified, all supported kernels attempt the bind mount without an OEM XML hash gate. The file includes a brightness map, so ROM compatibility still requires device testing.
+- WebUI app refresh-rate overrides are editable on ColorOS 17; a full reboot may be required before the framework reloads them. The module never restarts HWC.
+- Pre-release asset: `PLF110-144-v1.12.1-test-298.zip`. Stable `update.json` remains at 289, so this pre-release is not automatically offered to stable users.
+
 ## [1.12.2-Stable-289] - 2026-12-26
 
 - 保留用户自定义的 `module.prop` 描述和 `updateJson`；沿用 1.12.2 版本系列，`versionCode=289`。

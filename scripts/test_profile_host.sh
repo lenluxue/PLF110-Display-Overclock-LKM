@@ -3,7 +3,9 @@
 set -eu
 ROOT=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
 MODDIR="$ROOT/companion"
-STATE_DIR=/tmp/nonexistent-plf110-test-state
+TEST_TMP=${PLF_TEST_TMP:-/data/local/tmp/临时目录/plf110-tests}
+mkdir -p "$TEST_TMP"
+STATE_DIR=$TEST_TMP/nonexistent-plf110-test-state
 MODEL=PLF110
 BUILD=PLF110_17.0.1.200\(CN01\)
 KERNEL=6.1.172-android14-11-o-gf87ad508a2ff
@@ -30,7 +32,8 @@ uname() { echo "$KERNEL"; }
 pidof() { echo 123; }
 cat() { command cat "$@"; }
 . "$ROOT/companion/display-compat.sh"
-[ "$(plf_profile)" = early200 ] || { echo 'FAIL kernel 6.1.172 profile'; exit 1; }
+[ "$(plf_profile)" = early ] || { echo 'FAIL kernel 6.1.172 profile'; exit 1; }
+plf_has_legacy_policy && { echo 'FAIL kernel 6.1.172 legacy policy'; exit 1; }
 ! plf_can_reload_hwc || { echo 'FAIL early-route HWC reload guard'; exit 1; }
 plf_before_composer || { echo 'FAIL pre-composer state'; exit 1; }
 
@@ -69,14 +72,17 @@ EOF
 }
 plf_has_144 "$(plf_internal_rates)" || { echo 'FAIL internal 144Hz mode detection'; exit 1; }
 
-for version in 172 157 134 118 115; do
+for version in 172 157 134; do
     for suffix in '' -android14-11-o-test; do
         KERNEL="6.1.$version$suffix"
         for BUILD in 'PLF110_15.0.2.306(CN01)' 'RMX5062_16.0.0.200(CN01)' 'PLF110_17.0.1.200(CN01)' unrelated; do
             MODEL=another_spoofed_name
-            expected=legacy
-            [ "$version" = 172 ] && expected=early200
-            [ "$(plf_profile)" = "$expected" ] || { echo "FAIL supported profile $KERNEL $BUILD expected=$expected"; exit 1; }
+            [ "$(plf_profile)" = early ] || { echo "FAIL supported profile $KERNEL $BUILD"; exit 1; }
+            if [ "$version" = 157 ] || [ "$version" = 134 ]; then
+                plf_has_legacy_policy || { echo "FAIL legacy-policy compatibility $KERNEL"; exit 1; }
+            else
+                ! plf_has_legacy_policy || { echo "FAIL legacy-policy compatibility $KERNEL"; exit 1; }
+            fi
             BOOT=0 HWC=stopped SF=stopped
             ! plf_can_reload_hwc || { echo "FAIL pre-boot HWC reload $KERNEL"; exit 1; }
             BOOT=1 HWC=running SF=running
@@ -85,11 +91,12 @@ for version in 172 157 134 118 115; do
     done
 done
 
-for KERNEL in 6.1.171-android14-test 6.1.1720-android14-test 6.6.115-android15-test unknown ''; do
+for KERNEL in 6.1.118-android14-test 6.1.115-android14-test 6.1.171-android14-test 6.1.1720-android14-test 6.6.115-android15-test unknown ''; do
     [ "$(plf_profile)" = unsupported ] || { echo "FAIL unsupported kernel guard $KERNEL"; exit 1; }
     ! plf_can_reload_hwc || { echo "FAIL unsupported HWC reload $KERNEL"; exit 1; }
 done
-test_root=$(mktemp -d /tmp/plf110-profile.XXXXXX)
+test_root=$(mktemp -d "$TEST_TMP/plf110-profile.XXXXXX")
+trap 'rm -rf -- "$test_root"' EXIT HUP INT TERM
 PLF_PARAMS=$test_root/PLF110_Display_OC/parameters
 mkdir -p "$PLF_PARAMS"
 if plf_kernel_injection_ready; then echo 'FAIL missing kernel status accepted'; exit 1; fi
@@ -103,5 +110,4 @@ for bad_status in \
     printf '%s\n' "$bad_status" > "$PLF_PARAMS/status"
     ! plf_kernel_injection_ready || { echo "FAIL invalid module status accepted: $bad_status"; exit 1; }
 done
-rm -rf -- "$test_root"
-echo 'PASS: all five supported kernels use pre-HWC injection profiles, spoofed labels ignored, no HWC reload, timing guards, internal-mode filter'
+echo 'PASS: supported kernels share early injection; 6.1.118/115 rejected; legacy-policy flag, spoofed labels, no HWC reload and timing guards verified'

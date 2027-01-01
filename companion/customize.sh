@@ -1,7 +1,7 @@
 #!/system/bin/sh
 
 ui_print " "
-ui_print "  PLF110·144 · 292 热重载测试版"
+ui_print "  PLF110·144 · Stable 298 统一提前注入版"
 ui_print "  lenluxue"
 ui_print " "
 
@@ -36,35 +36,31 @@ MODDIR=$MODPATH
 PROFILE=$(plf_profile)
 
 case "$PROFILE" in
-    early200)
+    early)
         ui_print "- 请先将系统刷新率调回标准或 120 Hz，准备好 KernelSU 安全模式"
-        ui_print "- 6.1.172 在 HWC/SF 启动前尝试；失败不晚期补注入、不重启 HWC"
+        ui_print "- 所有支持内核均在 HWC/SF 启动前尝试一次；失败不晚期补注入、不重启 HWC"
         ;;
-    legacy)
-        ui_print "- 旧内核也在 HWC/SF 启动前尝试；保留应用策略和背光补偿，不晚期补注入、不重启 HWC"
-        ;;
-    *) abort "仅支持内核6.1.172/157/134/118/115" ;;
+    *) abort "仅支持内核6.1.172/157/134" ;;
 esac
+LEGACY_POLICY=0
+plf_has_legacy_policy && LEGACY_POLICY=1
 
 
 if ! volume_key_choice "已了解风险，确定安装？" 15 no; then
     abort "已取消安装"
 fi
 
-# Keep the old bridge active only for legacy policy profiles. The module itself
-# is injected by post-fs-data before HWC/SF for every supported profile.
+# Keep older policy assets only on kernels that used them before. The module
+# itself always follows the same early route, before HWC/SF.
 for asset in system.prop zygisk; do
     plf_quarantine_active_asset "$asset" || abort "无法迁移旧组件 $asset"
     [ -e "$MODDIR/legacy-$asset" ] || abort "缺少组件 $asset"
-    if [ "$PROFILE" = legacy ]; then
+    if [ "$LEGACY_POLICY" = 1 ]; then
         mv "$MODDIR/legacy-$asset" "$MODDIR/$asset" || abort "无法启用组件 $asset"
     fi
 done
-if [ "$PROFILE" = early200 ]; then
-    ui_print "- 仅在五档注入成功且原厂配置匹配后临时挂载；以状态页读数为准"
-else
-    ui_print "- 支持档位：60 / 90 / 120 / 144 Hz"
-fi
+ui_print "- 旧内核策略兼容：$([ "$LEGACY_POLICY" = 1 ] && echo 保留 || echo 关闭)"
+ui_print "- 支持档位：60 / 90 / 120 / 144 Hz"
 ui_print "- 刷新率调度将由 ColorOS 原生接管"
 
 
