@@ -2,6 +2,15 @@
 
 > lenluxue
 
+## [1.12.3-Stable-298] - 2027-01-01
+
+- 发布 Stable 298 正式版，附件为 `PLF110-144-v1.12.3-Stable-298.zip`，`versionCode=298`。
+- 仅支持内核 `6.1.172/157/134`，统一采用 HWC/SurfaceFlinger 启动前的一次性 `early` 注入。失败后不晚期补注入、不重启 HWC。移除 `6.1.118/115` 支持。
+- 使用 `plf110-display-144.xml`。三个支持内核在注入确认 144 Hz 档后尝试 bind mount，不再按目标 ROM XML 哈希拦截，保留源文件结构和 bind 可见性检查。文件含 brightness map，ROM 兼容性需实机验证。
+- ColorOS 17 可编辑 WebUI 应用刷新率覆盖，系统框架可能需要整机重启后重新读取。
+- 6.1.157/134 保留旧应用策略、Zygisk、额外背光补偿和 KO 热重载兼容项。
+- 稳定更新 JSON 指向 Gitee 正式附件。附件 SHA-256：`571a5cc5832d8c58a76ffc517cd4b09f7f026695c2830e6525d3752baf2db904`。
+
 ## [1.12.1-Stable-298] - 2027-01-01 (Pre-release)
 
 - All supported kernels use the single pre-HWC `early` injection route; 6.1.118/115 are no longer supported.

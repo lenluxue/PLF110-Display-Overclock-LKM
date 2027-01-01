@@ -2,12 +2,12 @@
 
 已支持内核仅为 `6.1.172/157/134`，统一使用 `early` profile：每次启动在 HWC/SurfaceFlinger 前只尝试一次 KO 注入，并检查面板、connector、内核枚举和启动时序。失败或错过时机不晚期补注入、不重启 HWC。三个内核都会在注入成功后尝试挂载 `plf110-display-144.xml`；不按原厂 XML 哈希或 ColorOS 版本拦截。`6.1.157/134` 另外保留原策略、WebUI、Zygisk 和背光补偿。`6.1.118/115` 与未知内核拒绝安装。路由只依赖内核版本。
 
-## 298 预发行版说明
+## Stable 298 正式版说明
 
 - `display-compat.sh` 只返回单一 `early` profile；独立的 `legacy_policy` 标记仍只决定 `6.1.157/134` 是否保留旧应用策略、Zygisk、背光补偿和 KO 热重载。
 - 所有支持内核都在 post-fs-data 中只尝试一次提前注入；成功后结构校验 `plf110-display-144.xml` 并尝试挂载到系统显示配置，不比较源/目标哈希。失败不晚期补载、不再次 enable、不重启 HWC。
 - WebUI 应用刷新率策略在所有支持的 ColorOS 版本开放编辑；配置写到 user override XML，系统可能要重启手机后才重新读取。不会因保存而重启 HWC。
-- `module.prop` 使用 `version=1.12.1-144-Stable-298`、`versionCode=298`。稳定通道 `update.json` 保持在 289，避免自动把预发行包推送给稳定用户；298 需从 Release 页面手动下载。
+- `module.prop` 使用 `version=1.12.3-144-Stable-298`、`versionCode=298`。稳定通道 `update.json` 指向 Stable 298 正式发行包。
 - 原 KO 不变。移除原厂 XML 哈希门后会覆盖目标 XML 的整份内容（包含随包 brightness map）；不同 ROM 的路径/格式或亮度曲线可能不兼容。仅做结构检查和 bind 可见性确认，不代表真机验证。
 
 ## WebUI KO 热重载（临时 Root，测试）

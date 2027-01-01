@@ -1,6 +1,6 @@
 id=plf110_display_oc
 name=PLF110 Display Overclock
-version=1.12.1-144-Stable-298
+version=1.12.3-144-Stable-298
 versionCode=298
 author=lenluxue
 description=刷新率提升至 144Hz + 应用刷新率策略（部分游戏自定义应用144Hz，普通120Hz或90Hz、短视频60Hz）

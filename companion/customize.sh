@@ -1,7 +1,7 @@
 #!/system/bin/sh
 
 ui_print " "
-ui_print "  PLF110·144 · Stable 298 统一提前注入版"
+ui_print "  PLF110·144 · 298"
 ui_print "  lenluxue"
 ui_print " "
 
